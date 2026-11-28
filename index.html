@@ -288,6 +288,7 @@ dialog li{margin:.4em 0}
     <p class="hint left" id="rhythmHint">Is the time right (3/4 for a waltz, 6/8 for a jig)? Then tap the first strong note of the tune and press “beat 1”: the bar lines move to fit.</p>
     <div class="tempo"><span>Shortest note</span><div class="seg" id="fineSeg"><button data-fine="2">quaver</button><button data-fine="1">semiquaver</button></div></div>
     <div class="tempo"><span>Tempo</span><button id="half" aria-label="Half the tempo">½</button><button id="slower" aria-label="Slower">−</button><b id="bpm">100</b><button id="faster" aria-label="Faster">+</button><button id="double" aria-label="Double the tempo">×2</button></div>
+    <div class="tempo" id="noteTapRow"><span id="noteTapState">Wrong number of notes?</span><button id="noteTapBack" class="ghost" hidden>forget taps</button><button id="noteTapBtn">Tap the notes…</button></div>
     <div class="tempo" id="tapRow"><span>Beat still wrong?</span><button id="tapBtn">Tap the beat…</button></div>
   </div>
   <div id="tabBox" class="wordsbox" hidden>
@@ -336,6 +337,7 @@ dialog li{margin:.4em 0}
     <li>Leave a small gap between repeated notes, so they come out as two.</li>
     <li>Keep a steady beat. Tunecatcher works out the tempo, the time and the key.</li>
     <li>Tap ■ Stop. First check <i>Rhythm</i>: choose the time (3/4, 4/4, 6/8), then tap the first strong note of the tune and press <i>beat 1</i> so the bar lines fall in the right place.</li>
+    <li>Wrong number of notes (repeated notes run together, or slides written as notes)? Under <i>Rhythm</i> press <i>Tap the notes</i>: your recording plays and you tap once for every note. Your taps say how many notes there are and where they start; your humming still says how high each one is.</li>
     <li>If a note is wrong, tap it and nudge it up or down, or press <i>sing it</i> and sing the pitch it should have. <i>split</i> makes one note into two (a repeated note that ran together); <i>join</i> adds a note to the one before it.</li>
     <li>Sing the whole song once. Then, under <i>Phrases</i>, sing any phrase again, as many times as you like, in any key: Tunecatcher lines the takes up and keeps what most of them agree on.</li>
     <li>A long song can be built in parts: sing the first part, then <i>Add the next part</i> and sing on from there. Each part joins the end of the song.</li>
@@ -348,9 +350,10 @@ dialog li{margin:.4em 0}
   <button id="helpClose" class="primary">Got it</button>
 </dialog>
 <dialog id="tapDlg">
-  <h2>Tap the beat</h2>
-  <p>Your recording will play. Tap the pad on every beat, like tapping your foot. <b>Start on a strong beat</b> (a “ONE”): if the tune begins with a lead-in, let it go by and start on the first strong beat.</p>
-  <p class="tip">Check <i>Time</i> is right first (3/4 for a waltz). In 6/8 tap the two main beats of each bar. Space bar works too.</p>
+  <h2 id="tapTitle">Tap the beat</h2>
+  <p id="tapText"></p>
+  <p class="tip" id="tapTip"></p>
+  <div class="tempo"><span>Play it at</span><div class="seg" id="tapSpeed"><button data-rate="1" class="on">full speed</button><button data-rate="0.75">¾</button><button data-rate="0.5">½</button></div></div>
   <button id="tapPad" class="tappad" disabled>TAP</button>
   <p id="tapCount" class="tip">&nbsp;</p>
   <div class="row"><button id="tapCancel" class="ghost">Cancel</button><button id="tapStart" class="secondary">▶ Start</button><button id="tapDone" class="primary" disabled>Use these beats</button></div>
@@ -429,7 +432,7 @@ function voicing(tr){
 }
 function tuningOf(m,v){let sx=0,sy=0;for(let i=0;i<m.length;i++){if(isNaN(m[i])||v[i]<0.4)continue;const a=2*Math.PI*(m[i]-Math.round(m[i]));sx+=Math.cos(a)*v[i];sy+=Math.sin(a)*v[i]}
   return (sx||sy)?Math.atan2(sy,sx)/(2*Math.PI):0}
-const PARAMS={SIG:0.7,CAP:5,P_CHANGE:9,P_ON:2.2,P_OFF:2.2,P_SCALE:0.9,MIN:6,SLIDE:9,SCOOP:16,SNAP:0.9,KEYC:0.6,GRACE:0,WIN:15,SAME:0,GRACEUP:2,RISE:0.5,QUIET:0.7,VALLEY:0.6,DEEP:0.35,GATE:0.04,ODD:0.08,QW:0.03,PRIOR:0.004,MEDW:0.03,MODEW:0.2,PHW:0,DOWN:1.25,REST:4,FINE:0.2,OFFH:0.12,OFFQ:0.3,OFF6:0.06};
+const PARAMS={SIG:0.7,CAP:5,P_CHANGE:9,P_ON:2.2,P_OFF:2.2,P_SCALE:0.9,MIN:6,SLIDE:9,SCOOP:16,SNAP:0.9,KEYC:0.6,GRACE:0,WIN:15,SAME:0,GRACEUP:2,RISE:0.5,QUIET:0.7,VALLEY:0.6,DEEP:0.35,GATE:0.04,ODD:0.08,QW:0.03,PRIOR:0.004,MEDW:0.03,MODEW:0.2,PHW:0,DOWN:1.25,REST:4,FINE:0.2,OFFH:0.12,OFFQ:0.3,OFF6:0.06,RATE:0.2,SYNC:0};
 function viterbi(m,v,off,lo,hi,scale){
   const n=m.length,N=hi-lo+1,S=N+1;   // state 0 silence, 1..N pitches lo..hi
   const {SIG,CAP,P_CHANGE,P_ON,P_OFF,P_SCALE}=PARAMS;
@@ -561,26 +564,31 @@ function quantise(notes,beat,metre,fine){
   if(!notes.length)return {ev:[],len:0};
   const c=gridStep(beat,fine);
   const MB=METRES[metre].beat,N=notes.length;
-  // 1. The tempo as it wanders: g, the seconds in a grid step, follows the gaps between notes that fit it well.
-  let g=beat/4*c;const u=[0],gs=[g];
-  for(let i=1;i<N;i++){const ioi=notes[i].t-notes[i-1].t,x=ioi/g,r=Math.max(1,Math.round(x));u.push(x);
-    if(Math.abs(x-r)<0.35*Math.max(1,Math.sqrt(r*c/4))&&r*c<=16)g=g*0.8+0.2*(ioi/r);gs.push(g)}
-  // 2. The places. Each gap is some whole number of grid steps; rounding each gap on its own lets one note sung early or
-  //    late shift every note after it off the beat (Martin's Twinkle, Nov 2026: 60 ms early on the fifth note, a page of
-  //    ties). So the gaps are settled together: the cheapest path, where a gap costs by how badly its count fits it (long
-  //    gaps are looser) and a note costs by where in the beat it lands. On the beat is free, the half beat a little, the
-  //    odd semiquavers more. One doubtful gap then goes the way that keeps the notes after it on the beat, a dotted pair
-  //    on a quaver grid shares its beat as two quavers, and a line sung after a breath starts on a beat.
+  // Each gap between notes is some whole number of grid steps. Rounding each gap on its own lets one note sung early or
+  // late shift every note after it off the beat (Martin's Twinkle, Nov 2026: 60 ms early on the fifth note, a page of
+  // ties). So the gaps are settled together, as the cheapest path through the notes: a gap costs by how badly its count
+  // of steps fits it (long gaps are looser), and a note costs by where in the beat it lands (on the beat is free, the half
+  // beat a little, odd semiquavers more). One doubtful gap then goes the way that keeps the notes after it on the beat, a
+  // dotted pair on a quaver grid shares its beat as two quavers, and a line sung after a breath starts on a beat.
+  // The tempo wanders with the singer: each path carries its own g (seconds to a sixteenth), which follows the gaps that
+  // fit, by PARAMS.RATE of the way each time (anything from 0 to 0.3 does about as well on Martin's recordings). Tried and
+  // dropped, 28 Nov 2026: carrying part of each rounding on to the next note; it did no better, with or without tapped notes.
+  // PARAMS.SYNC (0: off) is an extra cost for a note that starts off the beat and is held over the next beat (syncopation).
+  // It helps a little on Martin's three tunes, none of which is syncopated, and would straighten a tune that is: his call
+  // (tests/bench.js --experiments, experiment 9).
   const off=p=>{const ph=p%MB;return ph===0?0:MB===6?(ph%2?PARAMS.OFFQ:PARAMS.OFF6):ph===2?PARAMS.OFFH:PARAMS.OFFQ};
-  const cost=[new Float64Array(MB).fill(Infinity)],back=[null];cost[0][0]=0;   // the first note is on a beat
-  for(let i=1;i<N;i++){const row=new Float64Array(MB).fill(Infinity),bk=new Int32Array(MB),lo=Math.max(1,Math.floor(u[i])-1),hi=Math.ceil(u[i])+1;
-    for(let ph=0;ph<MB;ph++){const base=cost[i-1][ph];if(base===Infinity)continue;
-      for(let r=lo;r<=hi;r++){const e=u[i]-r,p2=(ph+r*c)%MB,v=base+e*e/Math.max(1,r*c/4)+off(p2);if(v<row[p2]){row[p2]=v;bk[p2]=r*MB+ph}}}
-    cost.push(row);back.push(bk)}
-  const steps=new Array(N).fill(0);{let ph=0;for(let k=1;k<MB;k++)if(cost[N-1][k]<cost[N-1][ph])ph=k;
-    for(let i=N-1;i>0;i--){const b=back[i][ph];steps[i]=Math.floor(b/MB);ph=b%MB}}
-  const q=[];let pos=0;
-  for(let i=0;i<N;i++){const n=notes[i];pos+=steps[i]*c;q.push({k:n.k,vel:n.vel,s:pos,dur:n.d,g:gs[i],t:n.t})}
+  let cur=new Array(MB).fill(null);cur[0]={cost:0,pos:0,g:beat/4,prev:null};   // the first note is on a beat
+  for(let i=1;i<N;i++){const nxt=new Array(MB).fill(null),ioi=notes[i].t-notes[i-1].t;
+    for(let ph=0;ph<MB;ph++){const S=cur[ph];if(!S)continue;
+      const u=ioi/(S.g*c),lo=Math.max(1,Math.floor(u)-1),hi=Math.max(lo,Math.ceil(u)+1);
+      for(let r=lo;r<=hi;r++){const len=r*c,e=u-r,p2=S.pos+len,v=S.cost+e*e/Math.max(1,len/4)+off(p2)+(ph&&ph+len>MB?PARAMS.SYNC:0),k=p2%MB;
+        if(nxt[k]&&nxt[k].cost<=v)continue;
+        const fits=Math.abs(e)<0.35*Math.max(1,Math.sqrt(len/4))&&len<=16;
+        nxt[k]={cost:v,pos:p2,g:fits?S.g*(1-PARAMS.RATE)+PARAMS.RATE*ioi/len:S.g,prev:S}}}
+    cur=nxt}
+  let end=null;for(const S of cur)if(S&&(!end||S.cost<end.cost))end=S;
+  const path=[];for(let S=end;S;S=S.prev)path.push(S);path.reverse();
+  const q=notes.map((n,i)=>({k:n.k,vel:n.vel,s:path[i].pos,dur:n.d,g:path[i].g*c,t:n.t}));
   for(let i=0;i<q.length;i++){const n=q[i],nx=q[i+1];const held=Math.max(1,Math.round(n.dur/n.g))*c;
     if(!nx){let e=n.s+held;if(held>=3&&held%2)e++;n.e=e;continue}
     const gap=nx.s-(n.s+held);
@@ -1008,6 +1016,48 @@ function requantise(notes,o){const metre=o.metre||guessMetre(notes,60/o.bpm),fin
 // multiplies bpm by newBeat/oldBeat (the notes then have to be worked out again: see requantise).
 const pulseOf=song=>song.bpm*4/METRES[song.metre].beat;
 const bpmFor=(pulse,metre)=>pulse*METRES[metre].beat/4;
+// ---------- notes from taps ----------
+// The user has tapped once for every note while the recording played back. The taps settle how many notes there are and
+// roughly where each begins; the note finder's own notes (found: segment(track).notes) give the pitches and the exact starts.
+//   1. A steady lead or lag of the taps against the singing is found and taken off (shift, in seconds).
+//   2. A tap within reach of a note start that the app found is moved onto it; the other taps stand where they are: they
+//      are repeated notes the app ran together, or notes it missed.
+//   3. Each tapped note takes the pitch of the found note that fills most of its span. A found note that gets no tap (a
+//      slide, a blip) is absorbed by the tapped note around it. A span where the app found nothing is read from the pitch
+//      track (o.tr, o.offset) if given; a tap in silence is dropped.
+//   4. The taps rule only from the first tap to the last. If the user stopped tapping early, or began late, the notes the
+//      app found beyond the taps stay as they were (more than a blip or two: over 0.6 s of sound).
+// Returns {notes, shift, snapped, silent, kept}: kept counts the found notes left standing outside the taps.
+function notesFromTaps(found,taps,o){
+  o=o||{};taps=taps.slice().sort((a,b)=>a-b);if(!taps.length||!found.length)return null;
+  const on=found.map(n=>n.t),near=t=>{let b=Infinity;for(const x of on){const d=Math.abs(x-t);if(d<b)b=d}return b};
+  let shift=0,best=-Infinity;
+  for(let s=-0.25;s<=0.3501;s+=0.005){let v=0;for(const t of taps){const d=near(t-s);v+=Math.exp(-d*d/0.005)}
+    v-=0.02*taps.length*Math.abs(s-0.03)/0.3;if(v>best){best=v;shift=s}}        // a tapper is, if anything, a little late
+  const REACH=0.09;let at=taps.map(t=>t-shift);
+  // nearest pairs first, so that two taps never claim one start
+  const cand=[];at.forEach((t,i)=>on.forEach((x,j)=>{const d=Math.abs(x-t);if(d<=REACH)cand.push([d,i,j])}));cand.sort((a,b)=>a[0]-b[0]);
+  const to=new Map(),used=new Set();for(const [d,i,j] of cand){if(to.has(i)||used.has(j))continue;to.set(i,j);used.add(j)}
+  at=at.map((t,i)=>to.has(i)?on[to.get(i)]:t).sort((a,b)=>a-b);
+  for(let i=1;i<at.length;i++)if(at[i]<at[i-1]+0.04)at[i]=at[i-1]+0.04;
+  // what the app found before the first tap and after the last one
+  const copy=n=>({t:n.t,d:n.d,k:n.k,m:n.m,vel:n.vel||90}),sounds=a=>a.reduce((q,n)=>q+n.d,0);
+  let before=found.filter(n=>n.t+n.d<=at[0]-0.05),after=[];
+  if(sounds(before)<=0.6)before=[];
+  {const last=at[at.length-1],j=found.findIndex(n=>n.t>last+0.12);if(j>=0){after=found.slice(j);if(sounds(after)<=0.6)after=[]}}
+  const endAll=after.length?after[0].t:Math.max(...found.map(n=>n.t+n.d)),notes=before.map(copy);let silent=0;
+  for(let i=0;i<at.length;i++){const a=at[i],b=i+1<at.length?at[i+1]:Math.max(a+0.1,endAll);
+    let pick=null,most=0,sound=0;
+    for(const n of found){const e=Math.min(b,n.t+n.d),ov=e-Math.max(a,n.t);if(ov>0.02){sound=Math.max(sound,e-a);if(ov>most){most=ov;pick=n}}}
+    if(pick){notes.push({t:a,d:Math.max(0.05,sound),k:pick.k,m:pick.m,vel:pick.vel||90});continue}
+    // nothing found here by the note finder: the pitch track itself, if there is sound
+    let k=null,m=null;
+    if(o.tr){const v=[],fps=o.tr.fps;for(let q=Math.max(0,Math.round(a*fps));q<Math.round(b*fps)&&q<o.tr.f.length;q++)if(o.tr.f[q]>0&&o.tr.conf[q]>0.5)v.push(hz2m(o.tr.f[q]));
+      if(v.length>=4){m=median(v);k=Math.round(m-(o.offset||0));sound=v.length/fps}}
+    if(k==null){silent++;continue}
+    notes.push({t:a,d:Math.max(0.05,Math.min(b-a,sound)),k,m,vel:80})}
+  for(const n of after)notes.push(copy(n));
+  return {notes,shift,snapped:to.size,silent,kept:before.length+after.length}}
 // How badly the gaps between the notes fit whole numbers of quavers, if a crotchet lasts 60/bpm seconds (0 = perfectly).
 function quaverMisfit(notes,bpm){const qv=30/bpm;let e=0,n=0;for(let i=1;i<notes.length;i++){const u=(notes[i].t-notes[i-1].t)/qv;if(u>12)continue;const d=u-Math.max(1,Math.round(u));e+=d*d;n++}return Math.sqrt(e/Math.max(1,n))}
 // A tune turns out to be in 6/8. The beat that was found is either a crotchet (two quavers: the notes are already right and
@@ -1033,7 +1083,7 @@ function joinNote(song,i){const ev=song.ev,n=ev[i],p=ev[i-1];if(!n||!p)return fa
 const NAMES=['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
 const noteName=k=>NAMES[((k%12)+12)%12]+(Math.floor(k/12)-1);
 
-G.TC={SR,PARAMS,pulseOf,bpmFor,rebar,splitNote,joinNote,gridStep,quaverMisfit,compoundBpm,quantiseBeats,textTab,fretFor,removeTake,addPart,tuneMatch,TUNES,tuneScore,calibrate,useParams,DEFAULTS,ensurePhrases,phrasesOf,phrasesFromWords,consensus,addTake,place,quantiseGrid,syllabify,countSyllables,setLyrics,setLyricsInOrder,lyricsText,track,yinFrame,segment,tempo,quantise,guessMetre,key,keyFromFifths,spell,toABC,toMIDI,toMusicXML,transcribe,requantise,METRES,noteName,hz2m,median,W,FMIN,FMAX};
+G.TC={SR,PARAMS,pulseOf,bpmFor,rebar,splitNote,joinNote,gridStep,quaverMisfit,compoundBpm,notesFromTaps,quantiseBeats,textTab,fretFor,removeTake,addPart,tuneMatch,TUNES,tuneScore,calibrate,useParams,DEFAULTS,ensurePhrases,phrasesOf,phrasesFromWords,consensus,addTake,place,quantiseGrid,syllabify,countSyllables,setLyrics,setLyricsInOrder,lyricsText,track,yinFrame,segment,tempo,quantise,guessMetre,key,keyFromFifths,spell,toABC,toMIDI,toMusicXML,transcribe,requantise,METRES,noteName,hz2m,median,W,FMIN,FMAX};
 })(typeof window!=='undefined'?window:globalThis);
 
 // Tunecatcher: files. A backup is a plain ZIP so that it opens on any computer: the songs and settings as text
@@ -1136,7 +1186,7 @@ const saveSet=()=>store.set('tc.settings',SET);
 let AC=null;const ac=()=>{if(!AC){const C=window.AudioContext||window.webkitAudioContext;AC=new C()}if(AC.state==='suspended')AC.resume();return AC};
 
 /* ---------- recordings kept on the device (IndexedDB), so they can be played, tapped to and shared later ---------- */
-const BUILD='2026-11-28 20:40 e649f03';
+const BUILD='0.9 · 2026-11-28 21:47 2756396';
 let DB=null;// version 2 (28 Nov 2026) adds an index by date; recordings kept by version 1 stay as they are
 const idb=()=>DB||(DB=new Promise((res,rej)=>{const q=indexedDB.open('tunecatcher',2);
   q.onupgradeneeded=()=>{const db=q.result,st=db.objectStoreNames.contains('rec')?q.transaction.objectStore('rec'):db.createObjectStore('rec',{keyPath:'id',autoIncrement:true});
@@ -1160,7 +1210,7 @@ const recDel=id=>tx('readwrite',st=>{st.delete(id)});
 const pcmToFloat=p=>{const x=new Float32Array(p.length);for(let i=0;i<p.length;i++)x[i]=p[i]/32767;return x};
 // a song opened from the list: bring its first recording back, so playing, tapping and the words work again
 async function loadAudio(){const c=S.cur;if(!c||S.audio)return;const r=(await recList(c.id)).find(r=>r.kind==='song');if(!r||S.cur!==c)return;
-  const x=pcmToFloat(r.pcm);S.audio={x,sr:r.sr};S.y=await prep(x,r.sr);if(S.cur!==c||S.view!=='result')return;$('#playRec').hidden=false;$('#wavBtn').hidden=false;$('#wordsListen').hidden=false;$('#tapRow').hidden=false}
+  const x=pcmToFloat(r.pcm);S.audio={x,sr:r.sr};S.y=await prep(x,r.sr);if(S.cur!==c||S.view!=='result')return;$('#playRec').hidden=false;$('#wavBtn').hidden=false;$('#wordsListen').hidden=false;$('#tapRow').hidden=false;$('#noteTapRow').hidden=false}
 
 /* ---------- state ---------- */
 const S={view:'home',cur:null,sel:-1,undo:[],rec:null,audio:null,visual:null,map:[],playing:null};
@@ -1424,7 +1474,7 @@ function relyric(){const c=S.cur;if(c.words)TC.setLyrics(c.song.ev,c.words);else
 /* ---------- the result ---------- */
 function openResult(){const c0=S.cur;if(c0&&c0.phv!==2){if(!c0.song.ev.some(n=>n.takes)&&!c0.parts){for(const n of c0.song.ev)delete n.pb;TC.ensurePhrases(c0.song.ev,c0.song.metre,SET.phr)}c0.phv=2;saveCur()}
   show('result');$('#title').value=S.cur.title;$('#playRec').hidden=!S.audio;$('#wavBtn').hidden=!S.audio;
-  $('#wordsListen').hidden=!S.y;$('#tapRow').hidden=!S.audio;$('#wordsStatus').textContent='';$('#wordsText').value=TC.lyricsText(S.cur.song.ev)||S.cur.wordsTyped||'';syncControls();render()}
+  $('#wordsListen').hidden=!S.y;$('#tapRow').hidden=!S.audio;$('#noteTapRow').hidden=!S.audio;$('#wordsStatus').textContent='';$('#wordsText').value=TC.lyricsText(S.cur.song.ev)||S.cur.wordsTyped||'';syncControls();render()}
 // how many notes differ between what the app first wrote and the song now: changed, added or removed. Moving the whole
 // tune up or down is not a correction, so the count is taken at whichever transposition makes it smallest.
 function changed(c){if(!c.heard)return null;const a=c.heard.ev.map(n=>n.k),b=c.song.ev.map(n=>n.k),N=a.length,M=b.length;
@@ -1441,6 +1491,7 @@ function syncControls(){const s=S.cur.song,six=TC.METRES[s.metre].beat===6;
   const ask=!S.cur.rhythmOk;$('#rhythmBox').classList.toggle('ask',ask);$('#rhythmHint').hidden=!ask;
   $('#rhythmAsk').innerHTML=ask?'check these first <button id="rhythmOk">they are right</button>':'';
   if(ask)$('#rhythmOk').onclick=()=>{S.cur.rhythmOk=true;saveCur();syncControls()};
+  const own=S.cur.notes0;$('#noteTapState').textContent=own?`${(S.cur.notes||[]).length} notes from your taps (heard ${own.length})`:'Wrong number of notes?';$('#noteTapBack').hidden=!own;$('#noteTapBtn').textContent=own?'Tap again…':'Tap the notes…';
   $('#undo').disabled=!S.undo.length}
 function render(){
   const s=S.cur.song;const {abc,map}=TC.toABC(s,{title:''});S.map=map;S.abc=abc;
@@ -1464,7 +1515,10 @@ function mark(i){$$('#paper .tc-sel').forEach(e=>e.classList.remove('tc-sel'));f
 function select(i){S.sel=i;$('#editBar').hidden=i<0;mark(i);if(i>=0){const n=S.cur.song.ev[i];$('#selName').textContent=spelt(n.k);beep(n.k,0.35)}}
 
 /* ---------- editing ---------- */
-function push(){S.undo.push(JSON.stringify(S.cur.song));if(S.undo.length>60)S.undo.shift()}
+// What Undo brings back: the song, and with it the notes it was worked out from and what was chosen about its rhythm
+// (tapped notes, tapped beats, beat one, the count-in grid, added parts, whether notes have been edited).
+const SNAP=['notes','notes0','noteTaps','one','beats','grid','parts','edited'];
+function push(){const c=S.cur,o={song:c.song};for(const k of SNAP)o[k]=c[k];S.undo.push(JSON.stringify(o));if(S.undo.length>60)S.undo.shift()}
 function edit(fn){push();fn(S.cur.song);S.cur.edited=true;S.cur.song.ev.sort((a,b)=>a.s-b.s);saveCur();syncControls();render()}
 const shiftFrom=(ev,i,d)=>{for(let j=i+1;j<ev.length;j++){ev[j].s+=d;ev[j].e+=d}};
 const dropTakes=(ev,i)=>{let j=i;while(j>0&&!ev[j].pb)j--;delete ev[j].takes;delete ev[j].p0};
@@ -1484,7 +1538,7 @@ const OPS={
   // this note is beat one of a bar: the bar lines move to fit, and the choice is remembered when the rhythm is worked out again
   beat1:s=>{const n=s.ev[S.sel];TC.rebar(s,S.sel);S.cur.one=n.t==null?null:+n.t;S.cur.rhythmOk=true},
 };
-function undo(){if(!S.undo.length)return;S.cur.song=JSON.parse(S.undo.pop());S.sel=-1;saveCur();syncControls();render()}
+function undo(){if(!S.undo.length)return;const o=JSON.parse(S.undo.pop()),c=S.cur;c.song=o.song;for(const k of SNAP){if(o[k]===undefined)delete c[k];else c[k]=o[k]}S.sel=-1;saveCur();syncControls();render()}
 function setKey(v){const [f,m]=v.split('|');edit(s=>{s.K=TC.keyFromFifths(+f,m)})}
 // The note the user chose as beat one (S.cur.one: its time in the recording) keeps its place when the bars are laid out again.
 function keepOne(s){const t=S.cur.one;if(t==null)return;let b=-1,bd=0.08;s.ev.forEach((n,i)=>{if(n.t!=null&&Math.abs(n.t-t)<bd){bd=Math.abs(n.t-t);b=i}});if(b>=0)TC.rebar(s,b)}
@@ -1495,8 +1549,10 @@ function mayRetime(){const c=S.cur;
   if(c.edited&&!confirm('This works the rhythm out again from your humming, so your note edits will be lost (Undo brings them back). Go on?'))return false;
   return true}
 // The rhythm worked out again from the notes as hummed. o: what is new (bpm, metre, fine); the rest stays as the song has it.
-function retime(o){const c=S.cur;
-  edit(s=>{const r=TC.requantise(c.notes,{bpm:s.bpm,metre:s.metre,fine:fineOf(s),grid:c.grid,beats:c.beats,...o});
+// o.notes: other notes to work from (the tapped ones, or the app's own again). o.forget: the count-in click and the tapped
+// beats no longer apply. Both are changed inside the edit, so that Undo brings the old ones back.
+function retime(o){const c=S.cur,fresh=o.notes,forget=o.forget;if(fresh||forget!==undefined){o={...o};delete o.notes;delete o.forget}
+  edit(s=>{if(fresh)c.notes=fresh;if(forget){c.grid=null;c.beats=null}const r=TC.requantise(c.notes,{bpm:s.bpm,metre:s.metre,fine:fineOf(s),grid:c.grid,beats:c.beats,...o});
     s.ev=r.ev;s.pickup=r.pickup;s.bpm=r.bpm;s.metre=r.metre;s.fine=r.fine;keepOne(s);
     TC.ensurePhrases(s.ev,s.metre,SET.phr);relyric();if(c.words)TC.phrasesFromWords(s.ev)});
   c.edited=false;c.parts=0;saveCur()}
@@ -1521,8 +1577,7 @@ function setTempo(bpm){bpm=Math.max(30,Math.min(260,Math.round(bpm)));const c=S.
     edit(s=>{if(sc!==1){const z=s.ev[0].s;let last=-1;for(const n of s.ev){let a=Math.round((n.s-z)*sc),b=Math.round((n.e-z)*sc);if(a<=last)a=last+1;if(b<=a)b=a+1;last=a;n.s=a;n.e=b}
       for(let i=0;i<s.ev.length-1;i++)if(s.ev[i].e>s.ev[i+1].s)s.ev[i].e=s.ev[i+1].s;for(const n of s.ev){delete n.takes;delete n.p0}const p=TC.place(s.ev,s.metre);s.ev=p.ev;s.pickup=p.pickup}s.bpm=bpm});return}
   if(!mayRetime())return;
-  if(Math.abs(bpm-c.song.bpm)>=0.5){c.grid=null;c.beats=null}   // a new tempo overrides the click and the tapped beat
-  retime({bpm})}
+  retime({bpm,forget:Math.abs(bpm-c.song.bpm)>=0.5})}   // a new tempo overrides the click and the tapped beat
 function transposeAll(d){edit(s=>{for(const n of s.ev)n.k+=d;const f=((s.K.fifths+7*d)%12+12+6)%12-6;s.K=TC.keyFromFifths(f===6&&s.K.fifths<0?-6:f,s.K.mode)})}
 
 /* ---------- sound ---------- */
@@ -1551,15 +1606,47 @@ function playRec(){if(S.playing){const was=S.playing.kind;stopPlay();if(was==='r
   src.onended=()=>{if(S.playing===P)stopPlay()}}
 
 /* ---------- tap the beat: the recording plays, the user taps along ---------- */
-const TAP={taps:[],src:null,t0:0};
-function tapOpen(){if(!S.audio){toast('The recording is only kept until you leave the song.');return}stopPlay();TAP.taps=[];$('#tapPad').disabled=true;$('#tapDone').disabled=true;$('#tapStart').disabled=false;$('#tapCount').innerHTML='&nbsp;';$('#tapDlg').showModal()}
-function tapStop(){if(TAP.src){try{TAP.src.onended=null;TAP.src.stop()}catch(e){}TAP.src=null}$('#tapPad').disabled=true;$('#tapStart').disabled=false}
-function tapStart(){tapStop();const ctx=ac(),{x,sr}=S.audio,b=ctx.createBuffer(1,x.length,sr);b.copyToChannel(x,0);const src=ctx.createBufferSource();src.buffer=b;src.connect(ctx.destination);
-  TAP.taps=[];TAP.t0=ctx.currentTime+0.15;src.start(TAP.t0);TAP.src=src;src.onended=()=>{TAP.src=null;$('#tapPad').disabled=true;$('#tapStart').disabled=false};
-  $('#tapPad').disabled=false;$('#tapStart').disabled=true;$('#tapDone').disabled=true;$('#tapCount').textContent='Tap on every beat…'}
-function tapHit(){if(!TAP.src)return;const t=AC.currentTime-TAP.t0-(AC.outputLatency||0);if(TAP.taps.length&&t-TAP.taps[TAP.taps.length-1]<0.12)return;TAP.taps.push(t);
-  const p=$('#tapPad');p.classList.add('hit');setTimeout(()=>p.classList.remove('hit'),70);$('#tapCount').textContent=TAP.taps.length+' taps';$('#tapDone').disabled=TAP.taps.length<4}
-function tapUse(){tapStop();$('#tapDlg').close();const c=S.cur;
+// One dialog, two jobs. 'beat': a tap on every beat, which sets the bars and the note lengths. 'notes': a tap for every
+// note, which sets how many notes there are and where each begins (the humming still gives the pitches).
+const TAP={taps:[],src:null,t0:0,mode:'beat',rate:1};
+const TAPTEXT={
+  beat:{title:'Tap the beat',done:'Use these beats',go:'Tap on every beat…',
+    text:'Your recording will play. Tap the pad on every beat, like tapping your foot. <b>Start on a strong beat</b> (a “ONE”): if the tune begins with a lead-in, let it go by and start on the first strong beat.',
+    tip:'Check <i>Time</i> is right first (3/4 for a waltz). In 6/8 tap the two main beats of each bar. Space bar works too.'},
+  notes:{title:'Tap the notes',done:'Use these notes',go:'Tap on every note…',
+    text:'Your recording will play. <b>Tap once for every note</b>, just as it starts, as if you were playing the tune on a drum. A note sung twice gets two taps; a slide up to a note is still one tap.',
+    tip:'Too quick? Use two fingers in turn, or play it at ¾ or ½ speed (it sounds lower; that does not matter). Start again as often as you like: only the last go counts. If you stop early, the rest of the tune stays as it is.'}};
+function tapOpen(mode){mode=mode==='notes'?'notes':'beat';
+  if(!S.audio){toast('The recording is only kept until you leave the song.');return}
+  if(mode==='notes'&&!mayRetime())return;                    // asked before the tapping, not after it
+  stopPlay();singStop('');TAP.mode=mode;TAP.taps=[];const T=TAPTEXT[mode];
+  $('#tapTitle').textContent=T.title;$('#tapText').innerHTML=T.text;$('#tapTip').innerHTML=T.tip;$('#tapDone').textContent=T.done;
+  $$('#tapSpeed button').forEach(b=>b.classList.toggle('on',+b.dataset.rate===TAP.rate));
+  tapBusy(false);$('#tapDone').disabled=true;$('#tapStart').textContent='▶ Start';$('#tapCount').innerHTML='&nbsp;';$('#tapDlg').showModal()}
+const tapBusy=on=>{$('#tapPad').disabled=!on;$('#tapStart').disabled=on;$$('#tapSpeed button').forEach(b=>b.disabled=on)};   // the speed cannot change while it plays
+function tapStop(){if(TAP.src){try{TAP.src.onended=null;TAP.src.stop()}catch(e){}TAP.src=null}tapBusy(false)}
+function tapStart(){tapStop();const ctx=ac(),{x,sr}=S.audio,b=ctx.createBuffer(1,x.length,sr);b.copyToChannel(x,0);const src=ctx.createBufferSource();src.buffer=b;src.playbackRate.value=TAP.rate;src.connect(ctx.destination);
+  TAP.taps=[];TAP.t0=ctx.currentTime+0.15;src.start(TAP.t0);TAP.src=src;src.onended=()=>{TAP.src=null;tapBusy(false);$('#tapStart').textContent='▶ Start again'};
+  tapBusy(true);$('#tapDone').disabled=true;$('#tapCount').textContent=TAPTEXT[TAP.mode].go}
+// A tap, as a time in the recording: slower playback stretches the clock, so the time is scaled back. Two taps closer
+// than a finger can make them (a touch that fired twice) count as one.
+function tapHit(){if(!TAP.src)return;const t=(AC.currentTime-TAP.t0-(AC.outputLatency||0))*TAP.rate,notes=TAP.mode==='notes';
+  if(TAP.taps.length&&(t-TAP.taps[TAP.taps.length-1])/TAP.rate<(notes?0.05:0.12))return;TAP.taps.push(t);
+  const p=$('#tapPad');p.classList.add('hit');setTimeout(()=>p.classList.remove('hit'),70);$('#tapCount').textContent=TAP.taps.length+' taps'+(notes?' (the app heard '+(S.cur.notes0||S.cur.notes).length+' notes)':'');$('#tapDone').disabled=TAP.taps.length<(notes?2:4)}
+// The taps become the notes. The notes the app found itself (kept as notes0 once taps are in use) give the pitches and
+// the exact starts; where a tap falls on sound in which the app found no note, the pitch of the humming there is read.
+async function noteTapUse(){tapStop();$('#tapDlg').close();const c=S.cur,found=c.notes0||c.notes,taps=TAP.taps.map(t=>+t.toFixed(3));
+  let r=TC.notesFromTaps(found,taps);
+  if(r&&r.silent&&S.y){toast('Looking at your humming…',8000);await new Promise(f=>setTimeout(f,40));if(S.cur!==c)return;
+    if(!S.tr||S.tr.y!==S.y)S.tr={y:S.y,tr:TC.track(S.y)};r=TC.notesFromTaps(found,taps,{tr:S.tr.tr,offset:(c.song.offsetCents||0)/100})}
+  if(!r||r.notes.length<2){toast('Those taps could not be matched to your humming. Try again.',4000);return}
+  const was=c.song.ev.length;
+  retime({notes:r.notes.map(n=>({t:+n.t.toFixed(3),d:+n.d.toFixed(3),k:n.k,vel:n.vel}))});
+  c.notes0=found;c.noteTaps=taps;saveCur();syncControls();
+  toast(`${c.song.ev.length} notes from your ${taps.length} taps (there were ${was}).`+(r.silent?` ${r.silent} tap${r.silent>1?'s':''} fell where there was no sound and ${r.silent>1?'were':'was'} left out.`:'')+(r.kept?' Beyond your taps the tune is as it was.':'')+' Not right? Undo, or tap again.',6500)}
+// back to the notes as the app heard them by itself
+function noteTapBack(){const c=S.cur,own=c.notes0;if(!own||!mayRetime())return;retime({notes:own});delete c.notes0;delete c.noteTaps;saveCur();syncControls();toast('Back to the notes as the app heard them.',3000)}
+function tapUse(){if(TAP.mode==='notes')return noteTapUse();tapStop();$('#tapDlg').close();const c=S.cur;
   if((c.song.ev.some(n=>n.takes)||c.parts)&&!confirm('This works the rhythm out again from the first recording, so phrase takes and added parts will be lost (Undo brings them back). Go on?'))return;
   const r=TC.quantiseBeats(c.notes,TAP.taps,c.song.metre,fineOf(c.song));if(!r){toast('Not enough taps.');return}
   edit(s=>{s.ev=r.ev;s.pickup=r.pickup;s.bpm=Math.round(r.bpm);TC.ensurePhrases(s.ev,s.metre,SET.phr);relyric();if(c.words)TC.phrasesFromWords(s.ev)});c.grid=null;c.parts=0;c.beats=TAP.taps.map(t=>+t.toFixed(3));c.one=null;c.rhythmOk=true;c.edited=false;saveCur();syncControls();
@@ -1731,7 +1818,9 @@ function init(){
   $('#wordsRec').onclick=async()=>{if(!SET.wordsOk&&!(await askWords()))return;stopPlay();S.wordsTake=true;startRec()};
   $('#wordsApply').onclick=()=>{const t=$('#wordsText').value.trim();edit(s=>{if(t){TC.setLyricsInOrder(s.ev,t)}});S.cur.wordsTyped=t||null;S.cur.words=null;saveCur();render()};
   $('#wordsClear').onclick=()=>{edit(s=>{for(const n of s.ev){delete n.ly;delete n.syl;delete n.mel}});S.cur.words=null;S.cur.wordsTyped=null;$('#wordsText').value='';saveCur();render()};
-  $('#tapBtn').onclick=tapOpen;$('#tapStart').onclick=tapStart;$('#tapDone').onclick=tapUse;$('#tapCancel').onclick=()=>{tapStop();$('#tapDlg').close()};
+  $('#tapBtn').onclick=()=>tapOpen('beat');$('#noteTapBtn').onclick=()=>tapOpen('notes');$('#noteTapBack').onclick=noteTapBack;
+  $$('#tapSpeed button').forEach(b=>b.onclick=()=>{if(TAP.src)return;TAP.rate=+b.dataset.rate;$$('#tapSpeed button').forEach(x=>x.classList.toggle('on',x===b))});
+  $('#tapStart').onclick=tapStart;$('#tapDone').onclick=tapUse;$('#tapCancel').onclick=()=>{tapStop();$('#tapDlg').close()};
   $('#tapPad').addEventListener('pointerdown',e=>{e.preventDefault();tapHit()});$('#tapDlg').addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();if(!e.repeat)tapHit()}});$('#tapDlg').addEventListener('close',tapStop);
   $('#helpBtn').onclick=()=>$('#help').showModal();$('#helpClose').onclick=()=>$('#help').close();
   let rt=0;window.addEventListener('resize',()=>{if(S.view!=='result')return;clearTimeout(rt);rt=setTimeout(render,200)});
@@ -1744,7 +1833,7 @@ document.readyState==='loading'?document.addEventListener('DOMContentLoaded',ini
 // the Android back button: close what is open, go back a screen; false means leave the app
 window.TCBack=()=>{const d=document.querySelector('dialog[open]');if(d){d.close();return true}if(S.rec){cancelRec();return true}if(SING){singStop('');return true}if(S.view==='home')return false;stopPlay();fmStop();S.check=null;show('home');return true};
 // for tests
-window.TCAPP={S,filesOpen,TAP,tapUse,checkDone,analysePart,singPhrase,analyseRetake,SET,listenWords,onWords,analyse,openResult,render,select,edit,OPS,setMetre,setTempo,setFine,barShift,retime,changed,backupMake,restoreOpen,restoreGo,singNote,recTrim,EXPORTS};
+window.TCAPP={S,filesOpen,TAP,tapUse,checkDone,analysePart,singPhrase,analyseRetake,SET,listenWords,onWords,analyse,openResult,render,select,edit,OPS,setMetre,setTempo,setFine,barShift,retime,changed,backupMake,restoreOpen,restoreGo,singNote,recTrim,tapOpen,tapStart,tapHit,noteTapUse,noteTapBack,undo,EXPORTS};
 })();
 </script>
 </body>
