@@ -164,6 +164,23 @@ dialog li{margin:.4em 0}
 .fmrec span{flex:1;min-width:0}.fmrec small{color:var(--dim);display:block}
 .fmrec button{padding:.4em .65em;background:transparent;flex:none}
 .fmnone{color:var(--dim);font-size:.85rem;border-top:1px solid var(--ink3);padding:6px 0 0}
+/* 28 Nov 2026: the Rhythm box, the edit bar in three rows with finger-sized buttons, backup */
+.editbar .brk{flex-basis:100%;height:0}
+.editbar button{min-height:44px;min-width:3.4em}
+.editbar .singmsg{flex-basis:100%;margin:2px 0 0;text-align:center;font-size:.9rem;color:var(--amber2)}
+.editbar button.listening{background:var(--amber);color:#1a1405}
+.seg{display:flex;gap:4px;flex:none}
+.seg button{padding:.55em .8em;min-height:44px;min-width:3em}
+.seg button.on{background:var(--amber);color:#1a1405;font-weight:600}
+#rhythmBox .tempo{margin:8px 0 0}#rhythmBox .tempo button{min-height:44px}
+#rhythmAsk{color:var(--amber2)}#rhythmAsk button{padding:.4em .8em;font-size:.85rem;margin-left:.5em;background:var(--ink3);min-height:44px}
+#rhythmBox .wordshead{align-items:center}
+#rhythmBox.ask{outline:1px solid rgba(242,184,75,.55)}
+.filebtn.btn{border:0;border-radius:12px;padding:.7em 1.1em;background:var(--ink3);color:var(--text)}
+#restoreDlg .opt{margin:10px 0}
+/* finger-sized controls everywhere on the result page (the review of 28 Nov found 24 of 38 under 44 px) */
+#phraseList button,.row.left button,.tempo button,.controls select,#phraseBox select,.fmacts button,.fmrec button,.filebtn.btn{min-height:44px}
+.fmrec button{min-width:44px}
 </style>
 </head>
 <body>
@@ -225,7 +242,12 @@ dialog li{margin:.4em 0}
   <h2>Songs and recordings</h2>
   <p id="fmUsage" class="tip"></p>
   <div id="fmList"></div>
-  <div class="row"><button id="fmShareAll" class="secondary">Share everything</button><button id="fmBack" class="ghost">Back</button></div>
+  <div class="wordsbox">
+    <div class="wordshead"><b>Backup</b><span id="fmLast"></span></div>
+    <p class="hint left">One file with every song, your settings and every recording. Keep it somewhere off this phone (Drive, email, a computer). It opens as an ordinary ZIP: the recordings inside are WAV files.</p>
+    <div class="row left"><button id="fmBackup" class="primary">Back up everything</button><label class="filebtn btn">Restore from a backup<input id="fmRestore" type="file" accept=".zip,application/zip" hidden></label></div>
+  </div>
+  <div class="row"><button id="fmBack" class="ghost">Back</button></div>
 </section>
 
 <section data-view="work" class="work" hidden>
@@ -246,12 +268,28 @@ dialog li{margin:.4em 0}
   <div id="editBar" class="editbar" hidden>
     <span id="selName" class="selname"></span>
     <button data-op="down" aria-label="Down a semitone">♭ −</button><button data-op="up" aria-label="Up a semitone">♯ +</button>
+    <button id="singNote" aria-label="Sing the pitch this note should have">sing it</button>
+    <i class="brk"></i>
     <button data-op="odown" aria-label="Down an octave">8vb</button><button data-op="oup" aria-label="Up an octave">8va</button>
     <button data-op="shorter" aria-label="Shorter">shorter</button><button data-op="longer" aria-label="Longer">longer</button>
-    <button data-op="del" aria-label="Delete note">delete</button><button data-op="pb" aria-label="A phrase starts or stops starting here">phrase</button><button id="done" class="ghost" aria-label="Done">✓</button>
+    <i class="brk"></i>
+    <button data-op="split" aria-label="Make this note into two notes of the same pitch">split</button><button data-op="join" aria-label="Join this note to the note before it">join</button>
+    <button data-op="beat1" aria-label="This note is beat one of a bar">beat 1</button><button data-op="pb" aria-label="A phrase starts or stops starting here">phrase</button>
+    <i class="brk"></i>
+    <button data-op="del" aria-label="Delete note">delete</button><button id="done" class="ghost" aria-label="Done">✓ done</button>
+    <p id="singMsg" class="singmsg" hidden></p>
   </div>
   <div class="row play"><button id="play" class="primary">▶ Play</button><button id="playRec" class="secondary">▶ My humming</button><button id="undo" class="ghost" disabled>↶ Undo</button></div>
   <p class="hint">Tap a note to fix it.</p>
+  <div id="rhythmBox" class="wordsbox">
+    <div class="wordshead"><b>Rhythm</b><span id="rhythmAsk"></span></div>
+    <div class="tempo"><span>Time</span><div class="seg" id="metreSeg"><button data-metre="3/4">3/4</button><button data-metre="4/4">4/4</button><button data-metre="6/8">6/8</button><button data-metre="2/4">2/4</button></div></div>
+    <div class="tempo"><span>Bar lines</span><button id="barBack" aria-label="Bar lines a beat earlier">◀ a beat</button><button id="barOn" aria-label="Bar lines a beat later">a beat ▶</button></div>
+    <p class="hint left" id="rhythmHint">Is the time right (3/4 for a waltz, 6/8 for a jig)? Then tap the first strong note of the tune and press “beat 1”: the bar lines move to fit.</p>
+    <div class="tempo"><span>Shortest note</span><div class="seg" id="fineSeg"><button data-fine="2">quaver</button><button data-fine="1">semiquaver</button></div></div>
+    <div class="tempo"><span>Tempo</span><button id="half" aria-label="Half the tempo">½</button><button id="slower" aria-label="Slower">−</button><b id="bpm">100</b><button id="faster" aria-label="Faster">+</button><button id="double" aria-label="Double the tempo">×2</button></div>
+    <div class="tempo" id="tapRow"><span>Beat still wrong?</span><button id="tapBtn">Tap the beat…</button></div>
+  </div>
   <div id="tabBox" class="wordsbox" hidden>
     <div class="wordshead"><b>Guitar tab</b><button id="copyTab" class="secondary">Copy tab</button></div>
     <div class="tempo"><span>Fret position</span><input type="range" id="posInput" min="0" max="12" value="0"><b id="posVal">Open</b></div>
@@ -270,11 +308,8 @@ dialog li{margin:.4em 0}
   </div>
   <div class="controls">
     <label>Key<select id="keySel"></select></label>
-    <label>Time<select id="metreSel"><option>4/4</option><option>3/4</option><option>2/4</option><option>6/8</option></select></label>
     <label>Clef<select id="clefSel"><option value="treble">Treble</option><option value="treble-8">Treble, octave lower</option><option value="bass">Bass</option></select></label>
     <label>Tab<select id="tabSel"><option value="">Off</option><option value="guitar">Guitar</option></select></label>
-    <div class="tempo"><span>Tempo</span><button id="half" aria-label="Half the tempo">½</button><button id="slower" aria-label="Slower">−</button><b id="bpm">100</b><button id="faster" aria-label="Faster">+</button><button id="double" aria-label="Double the tempo">×2</button></div>
-    <div class="tempo" id="tapRow"><span>Beat wrong?</span><button id="tapBtn">Tap the beat…</button></div>
     <div class="tempo"><span>Transpose</span><button id="trDown" aria-label="Down a semitone">−</button><button id="trUp" aria-label="Up a semitone">+</button></div>
   </div>
   <div class="row">
@@ -300,11 +335,13 @@ dialog li{margin:.4em 0}
     <li>For the best rhythm, turn on the <i>count-in click</i>: choose 3 or 4 beats and a tempo, wait for the count, and sing along with the click. Headphones keep the click out of the recording.</li>
     <li>Leave a small gap between repeated notes, so they come out as two.</li>
     <li>Keep a steady beat. Tunecatcher works out the tempo, the time and the key.</li>
-    <li>Tap ■ Stop. If a note is wrong, tap it and nudge it up or down, or make it longer or shorter.</li>
+    <li>Tap ■ Stop. First check <i>Rhythm</i>: choose the time (3/4, 4/4, 6/8), then tap the first strong note of the tune and press <i>beat 1</i> so the bar lines fall in the right place.</li>
+    <li>If a note is wrong, tap it and nudge it up or down, or press <i>sing it</i> and sing the pitch it should have. <i>split</i> makes one note into two (a repeated note that ran together); <i>join</i> adds a note to the one before it.</li>
     <li>Sing the whole song once. Then, under <i>Phrases</i>, sing any phrase again, as many times as you like, in any key: Tunecatcher lines the takes up and keeps what most of them agree on.</li>
     <li>A long song can be built in parts: sing the first part, then <i>Add the next part</i> and sing on from there. Each part joins the end of the song.</li>
     <li>If the beat comes out wrong, use <i>Tap the beat</i>: your recording plays and you tap along. The bars and note lengths then follow your taps.</li>
-    <li>Wrong time or a rhythm that looks twice too fast or slow? Change Time, or use ½ and ×2.</li>
+    <li>A rhythm that looks twice too fast or slow? Use ½ and ×2. Nothing shorter than a quaver is written unless you choose <i>semiquaver</i> under Rhythm.</li>
+    <li>Keep a backup: <i>Manage songs and recordings</i> → <i>Back up everything</i> makes one file with all your songs and recordings, and <i>Restore from a backup</i> reads it back.</li>
   </ol>
   <p>Your humming never leaves the phone. Songs and their recordings are kept on this device only, until you delete the song.</p>
   <p id="buildNo" class="tip"></p>
@@ -313,10 +350,17 @@ dialog li{margin:.4em 0}
 <dialog id="tapDlg">
   <h2>Tap the beat</h2>
   <p>Your recording will play. Tap the pad on every beat, like tapping your foot. <b>Start on a strong beat</b> (a “ONE”): if the tune begins with a lead-in, let it go by and start on the first strong beat.</p>
-  <p class="tip">Check <i>Time</i> is right first (3/4 for a waltz). Space bar works too.</p>
+  <p class="tip">Check <i>Time</i> is right first (3/4 for a waltz). In 6/8 tap the two main beats of each bar. Space bar works too.</p>
   <button id="tapPad" class="tappad" disabled>TAP</button>
   <p id="tapCount" class="tip">&nbsp;</p>
   <div class="row"><button id="tapCancel" class="ghost">Cancel</button><button id="tapStart" class="secondary">▶ Start</button><button id="tapDone" class="primary" disabled>Use these beats</button></div>
+</dialog>
+<dialog id="restoreDlg">
+  <h2>Restore from a backup</h2>
+  <p id="rsWhat"></p>
+  <p id="rsPlan" class="tip"></p>
+  <label class="opt chk" id="rsReplaceRow"><input type="checkbox" id="rsReplace"><span>Replace songs that are already here<small>with the copies in the backup</small></span></label>
+  <div class="row"><button id="rsCancel" class="ghost">Cancel</button><button id="rsGo" class="primary">Restore</button></div>
 </dialog>
 <dialog id="wordsAsk">
   <h2>Write the words?</h2>
@@ -385,7 +429,7 @@ function voicing(tr){
 }
 function tuningOf(m,v){let sx=0,sy=0;for(let i=0;i<m.length;i++){if(isNaN(m[i])||v[i]<0.4)continue;const a=2*Math.PI*(m[i]-Math.round(m[i]));sx+=Math.cos(a)*v[i];sy+=Math.sin(a)*v[i]}
   return (sx||sy)?Math.atan2(sy,sx)/(2*Math.PI):0}
-const PARAMS={SIG:0.7,CAP:5,P_CHANGE:9,P_ON:2.2,P_OFF:2.2,P_SCALE:0.9,MIN:6,SLIDE:9,SCOOP:16,SNAP:0.9,KEYC:0.6,GRACE:0,WIN:15,SAME:0,GRACEUP:2,RISE:0.5,QUIET:0.7,VALLEY:0.6,DEEP:0.35,GATE:0.04,ODD:0.08,QW:0.03,PRIOR:0.004,MEDW:0.03,MODEW:0.2,PHW:0,DOWN:1.25,REST:4,FINE:0.1};
+const PARAMS={SIG:0.7,CAP:5,P_CHANGE:9,P_ON:2.2,P_OFF:2.2,P_SCALE:0.9,MIN:6,SLIDE:9,SCOOP:16,SNAP:0.9,KEYC:0.6,GRACE:0,WIN:15,SAME:0,GRACEUP:2,RISE:0.5,QUIET:0.7,VALLEY:0.6,DEEP:0.35,GATE:0.04,ODD:0.08,QW:0.03,PRIOR:0.004,MEDW:0.03,MODEW:0.2,PHW:0,DOWN:1.25,REST:4,FINE:0.2,OFFH:0.12,OFFQ:0.3,OFF6:0.06};
 function viterbi(m,v,off,lo,hi,scale){
   const n=m.length,N=hi-lo+1,S=N+1;   // state 0 silence, 1..N pitches lo..hi
   const {SIG,CAP,P_CHANGE,P_ON,P_OFF,P_SCALE}=PARAMS;
@@ -502,18 +546,41 @@ function tempo(notes){
 }
 
 /* ---------- quantise to sixteenths ---------- */
-function quantise(notes,beat,metre){
+// The grid notes are written on, in sixteenths: 1 = semiquavers, 2 = nothing shorter than a quaver.
+// fine 0 (the default): quavers, unless the tune is slow enough for a semiquaver to last a fifth of a second (PARAMS.FINE:
+//   under about 75 beats a minute). A singer's timing is not good enough for anything shorter, and a note placed a
+//   semiquaver out makes a page of ties. The rule goes by seconds, not by note value, so a tempo found at half speed
+//   still leaves the tune's quavers (then written as semiquavers) their places.
+// fine 2: quavers whatever the tempo.   fine 1: semiquavers, asked for by the user (not when they would last under 0.1 s).
+const gridStep=(beat,fine)=>fine===2?2:beat/4<(fine===1?0.1:PARAMS.FINE)?2:1;
+// Where a note goes when its place st (sixteenths, on a grid of step c) is already held by the note before it in q: that
+// note was rounded up onto the place (the short note of a dotted pair), so it steps back if it has room; if not, this note
+// takes the next place.
+const seat=(q,st,c)=>{const p=q[q.length-1];if(!p||st>p.s)return st;const pp=q[q.length-2];if(!pp||p.s-pp.s>=2*c){p.s=st-c;return st}return p.s+c};
+function quantise(notes,beat,metre,fine){
   if(!notes.length)return {ev:[],len:0};
-  // the grid: sixteenths, or eighths when sixteenths would be quicker than a hummer can place them
-  const c=beat/4<PARAMS.FINE?2:1;
-  let g=beat/4*c;const q=[];let pos=0;
-  for(let i=0;i<notes.length;i++){const n=notes[i];
-    if(i){const ioi=n.t-notes[i-1].t,u=ioi/g;let r=Math.max(1,Math.round(u));
-      // an odd count of sixteenths of 3 or more is often a sloppy even one
-      if(c===1&&r>=3&&r%2){const lo=r-1,hi=r+1,alt=Math.abs(u-lo)<Math.abs(u-hi)?lo:hi;if(Math.abs(u-alt)<0.62*Math.max(1,Math.sqrt(r/4)))r=alt}
-      pos+=r*c;
-      if(Math.abs(u-r)<0.35*Math.max(1,Math.sqrt(r*c/4))&&r*c<=16)g=g*0.8+0.2*(ioi/r)}   // follow a drifting tempo
-    q.push({k:n.k,vel:n.vel,s:pos,dur:n.d,g,t:n.t})}
+  const c=gridStep(beat,fine);
+  const MB=METRES[metre].beat,N=notes.length;
+  // 1. The tempo as it wanders: g, the seconds in a grid step, follows the gaps between notes that fit it well.
+  let g=beat/4*c;const u=[0],gs=[g];
+  for(let i=1;i<N;i++){const ioi=notes[i].t-notes[i-1].t,x=ioi/g,r=Math.max(1,Math.round(x));u.push(x);
+    if(Math.abs(x-r)<0.35*Math.max(1,Math.sqrt(r*c/4))&&r*c<=16)g=g*0.8+0.2*(ioi/r);gs.push(g)}
+  // 2. The places. Each gap is some whole number of grid steps; rounding each gap on its own lets one note sung early or
+  //    late shift every note after it off the beat (Martin's Twinkle, Nov 2026: 60 ms early on the fifth note, a page of
+  //    ties). So the gaps are settled together: the cheapest path, where a gap costs by how badly its count fits it (long
+  //    gaps are looser) and a note costs by where in the beat it lands. On the beat is free, the half beat a little, the
+  //    odd semiquavers more. One doubtful gap then goes the way that keeps the notes after it on the beat, a dotted pair
+  //    on a quaver grid shares its beat as two quavers, and a line sung after a breath starts on a beat.
+  const off=p=>{const ph=p%MB;return ph===0?0:MB===6?(ph%2?PARAMS.OFFQ:PARAMS.OFF6):ph===2?PARAMS.OFFH:PARAMS.OFFQ};
+  const cost=[new Float64Array(MB).fill(Infinity)],back=[null];cost[0][0]=0;   // the first note is on a beat
+  for(let i=1;i<N;i++){const row=new Float64Array(MB).fill(Infinity),bk=new Int32Array(MB),lo=Math.max(1,Math.floor(u[i])-1),hi=Math.ceil(u[i])+1;
+    for(let ph=0;ph<MB;ph++){const base=cost[i-1][ph];if(base===Infinity)continue;
+      for(let r=lo;r<=hi;r++){const e=u[i]-r,p2=(ph+r*c)%MB,v=base+e*e/Math.max(1,r*c/4)+off(p2);if(v<row[p2]){row[p2]=v;bk[p2]=r*MB+ph}}}
+    cost.push(row);back.push(bk)}
+  const steps=new Array(N).fill(0);{let ph=0;for(let k=1;k<MB;k++)if(cost[N-1][k]<cost[N-1][ph])ph=k;
+    for(let i=N-1;i>0;i--){const b=back[i][ph];steps[i]=Math.floor(b/MB);ph=b%MB}}
+  const q=[];let pos=0;
+  for(let i=0;i<N;i++){const n=notes[i];pos+=steps[i]*c;q.push({k:n.k,vel:n.vel,s:pos,dur:n.d,g:gs[i],t:n.t})}
   for(let i=0;i<q.length;i++){const n=q[i],nx=q[i+1];const held=Math.max(1,Math.round(n.dur/n.g))*c;
     if(!nx){let e=n.s+held;if(held>=3&&held%2)e++;n.e=e;continue}
     const gap=nx.s-(n.s+held);
@@ -525,14 +592,14 @@ function quantise(notes,beat,metre){
   return {ev,pickup:pl.pickup,off:bestOff,len:ev.length?ev[ev.length-1].e:0,score:bestS};
 }
 // with a click: the beat and the downbeat are known (t0: the first downbeat after the count-in, in seconds of the recording)
-function quantiseGrid(notes,beat,metre,t0,lat0){
+function quantiseGrid(notes,beat,metre,t0,lat0,fine){
   if(!notes.length)return {ev:[],len:0,pickup:0};
-  const c=beat/4<PARAMS.FINE?2:1,u=beat/4*c,M=METRES[metre],L=M.len;
+  const c=gridStep(beat,fine),u=beat/4*c,M=METRES[metre],L=M.len;
   // the singer is late on every note by the same latency (speaker, microphone, reaction): the delay that best fits the eighth grid, near the expected one
   const e8=beat/2,hint=lat0==null?0.08:lat0;let bl=0,bs=-1e9;
   for(let lat=-0.04;lat<=0.32;lat+=0.004){let sc=0;for(const n of notes)sc+=Math.cos(2*Math.PI*((n.t-t0-lat)/e8));sc=sc/notes.length-0.5*Math.pow((lat-hint)/0.15,2);if(sc>bs){bs=sc;bl=lat}}
   t0+=bl;
-  const q=[];for(const n of notes){let st=Math.round((n.t-t0)/u)*c;if(q.length&&st<=q[q.length-1].s)st=q[q.length-1].s+c;q.push({k:n.k,vel:n.vel,s:st,dur:n.d,t:n.t})}
+  const q=[];for(const n of notes){const st=seat(q,Math.round((n.t-t0)/u)*c,c);q.push({k:n.k,vel:n.vel,s:st,dur:n.d,t:n.t})}
   for(let i=0;i<q.length;i++){const n=q[i],nx=q[i+1];const held=Math.max(1,Math.round(n.dur/u))*c;
     if(!nx){n.e=n.s+held;const rem=(M.beat-(n.e%M.beat)+L)%M.beat;if(rem&&held<M.beat*2)n.e+=rem;continue}
     n.e=nx.s-(n.s+held)>=PARAMS.REST?n.s+held:nx.s}
@@ -541,23 +608,24 @@ function quantiseGrid(notes,beat,metre,t0,lat0){
 }
 // with a tapped beat: the user taps along to their own recording, starting on a strong beat. The taps are the beats, so the
 // tempo may wander with the singer; the first tap is beat one of a bar.
-function quantiseBeats(notes,taps,metre){
+function quantiseBeats(notes,taps,metre,fine){
   taps=taps.slice().sort((a,b)=>a-b);if(taps.length<3||!notes.length)return null;
   const df=taps.slice(1).map((t,i)=>t-taps[i]),med=median(df);
   // a missed tap leaves a double gap: fill it; then carry the beat on before the first tap and after the last
   let B=[taps[0]];for(let i=1;i<taps.length;i++){const g=taps[i]-taps[i-1],k=Math.max(1,Math.round(g/med));for(let j=1;j<=k;j++)B.push(taps[i-1]+g*j/k)}
   let i0=0;const first=notes[0].t,lastN=notes[notes.length-1],end=lastN.t+lastN.d;
   while(B[0]>first-med){B.unshift(B[0]-(B[1]-B[0]));i0++}while(B[B.length-1]<end+med)B.push(B[B.length-1]+(B[B.length-1]-B[B.length-2]));
-  const posAt=t=>{let i=0;while(i<B.length-2&&B[i+1]<=t)i++;return (i-i0+(t-B[i])/(B[i+1]-B[i]))*4};
+  const MB=METRES[metre].beat;   // sixteenths in a tapped beat: 4, or 6 in 6/8 where the beat is a dotted crotchet
+  const posAt=t=>{let i=0;while(i<B.length-2&&B[i+1]<=t)i++;return (i-i0+(t-B[i])/(B[i+1]-B[i]))*MB};
   // taps run a little ahead of or behind the voice by a steady amount: the shift that puts most notes on the eighths
   let bl=0,bs=-1e9;for(let lat=-0.12;lat<=0.2;lat+=0.004){let sc=0;for(const n of notes)sc+=Math.cos(2*Math.PI*posAt(n.t-lat)/2);sc=sc/notes.length-0.5*Math.pow(lat/0.15,2);if(sc>bs){bs=sc;bl=lat}}
-  const c=med/4<PARAMS.FINE?2:1,M=METRES[metre],L=M.len,q=[];
-  for(const n of notes){let st=Math.round(posAt(n.t-bl)/c)*c;if(q.length&&st<=q[q.length-1].s)st=q[q.length-1].s+c;q.push({k:n.k,vel:n.vel,s:st,dur:n.d,t:n.t})}
+  const c=gridStep(med*4/MB,fine),M=METRES[metre],L=M.len,q=[];
+  for(const n of notes){const st=seat(q,Math.round(posAt(n.t-bl)/c)*c,c);q.push({k:n.k,vel:n.vel,s:st,dur:n.d,t:n.t})}
   for(let i=0;i<q.length;i++){const n=q[i],nx=q[i+1];const held=Math.max(c,Math.round((posAt(n.t-bl+n.dur)-posAt(n.t-bl))/c)*c);
     if(!nx){n.e=n.s+held;const rem=(M.beat-(n.e%M.beat)+L*8)%M.beat;if(rem&&held<M.beat*2)n.e+=rem;continue}
     n.e=nx.s-(n.s+held)>=PARAMS.REST?n.s+held:nx.s}
   const sh=-Math.floor(q[0].s/L)*L;for(const n of q){n.s+=sh;n.e+=sh;delete n.dur}
-  const p0=q[0].s%L;return {ev:q,pickup:p0?L-p0:0,bpm:60/med}}
+  const p0=q[0].s%L;return {ev:q,pickup:p0?L-p0:0,bpm:60/med*MB/4}}
 // where the bar lines go: the shift that puts the longest notes on the strongest beats (positions taken from the first note)
 function place(evIn,metre){
   const z=evIn.length?evIn[0].s:0;const q=evIn.map(n=>({...n,s:n.s-z,e:n.e-z}));
@@ -648,7 +716,7 @@ function toABC(song,opt){
   opt=opt||{};const {ev,metre,K,bpm,pickup}=song;const M=METRES[metre];const ka=keyAlter(K.fifths);
   const clef=song.clef||'treble';
   const keyABC=abcKey(K);
-  let head=`X:1\nT:${opt.title||''}\nM:${M.num}/${M.den}\nL:1/16\nQ:1/4=${Math.round(bpm)}\nK:${keyABC} clef=${clef}\n`;
+  let head=`X:1\nT:${opt.title||''}\nM:${M.num}/${M.den}\nL:1/16\nQ:${M.beat===6?'3/8':'1/4'}=${Math.round(bpm*4/M.beat)}\nK:${keyABC} clef=${clef}\n`;
   let body='';const map=[];   // map[i] = [charStart,charEnd,eventIndex] for each written note piece
   const B=bars(ev,metre,pickup);const words=ev.some(n=>n.ly!=null);let wl='';
   const tok=(n,first)=>{if(!first||n.mel)return '_';if(n.ly==null)return '*';return n.ly.replace(/\s+/g,'~').replace(/[-_*|]/g,'')+(n.syl==='begin'||n.syl==='middle'?'-':'')};
@@ -698,7 +766,7 @@ function toMusicXML(song,opt){
   const clef=song.clef==='bass'?'<sign>F</sign><line>4</line>':'<sign>G</sign><line>2</line>'+(song.clef==='treble-8'?'<clef-octave-change>-1</clef-octave-change>':'');
   const B=bars(ev,metre,pickup);let x='';
   B.forEach((bar,bi)=>{const acc={};x+=`<measure number="${bar.pickup?0:bi+(pickup?0:1)}"${bar.pickup?' implicit="yes"':''}>`;
-    if(bi===0)x+=`<attributes><divisions>4</divisions><key><fifths>${K.fifths}</fifths><mode>${K.mode}</mode></key><time><beats>${M.num}</beats><beat-type>${M.den}</beat-type></time><clef>${clef}</clef></attributes><direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>${Math.round(bpm)}</per-minute></metronome></direction-type><sound tempo="${Math.round(bpm)}"/></direction>`;
+    if(bi===0)x+=`<attributes><divisions>4</divisions><key><fifths>${K.fifths}</fifths><mode>${K.mode}</mode></key><time><beats>${M.num}</beats><beat-type>${M.den}</beat-type></time><clef>${clef}</clef></attributes><direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit>${M.beat===6?'<beat-unit-dot/>':''}<per-minute>${Math.round(bpm*4/M.beat)}</per-minute></metronome></direction-type><sound tempo="${Math.round(bpm)}"/></direction>`;
     for(const it of bar.items){const pieces=spanPieces(it.s,it.e,M);
       pieces.forEach((p,pi)=>{const [ty,dot]=TYPE[p];
         if(it.rest){x+=`<note><rest/><duration>${p}</duration><type>${ty}</type>${dot?'<dot/>':''}</note>`;return}
@@ -836,7 +904,7 @@ function addTake(song,pi,raw){
 function removeTake(song,pi,ti){const P=phrasesOf(song.ev)[pi];if(!P)return false;const head=song.ev[P.i0];if(!head.takes||ti<1||ti>=head.takes.length)return false;
   const takes=head.takes.slice();takes.splice(ti,1);return rebuildPhrase(song,pi,takes)}
 function rebuildPhrase(song,pi,takes){
-  const ev=song.ev,P=phrasesOf(ev)[pi],head=ev[P.i0],g=60/song.bpm/4,step=g<PARAMS.FINE?2:1,origin=head.s-(head.p0||0);
+  const ev=song.ev,P=phrasesOf(ev)[pi],head=ev[P.i0],g=60/song.bpm/4,step=gridStep(g*4,song.fine==null?1:song.fine),origin=head.s-(head.p0||0);
   let scale=null;if(song.K){scale=new Array(12).fill(false);for(const st of (song.K.mode==='major'?[0,2,4,5,7,9,11]:[0,2,3,5,7,8,10,11]))scale[(song.K.pc+st)%12]=true}
   const con=consensus(takes,g,step,scale);if(!con.length)return false;
   const fresh=con.map(x=>{const o={k:x.k,vel:90,s:origin+x.p,e:origin+x.p+x.d};if(x.t!=null)o.t=x.t;if(x.un)o.un=true;return o});
@@ -922,22 +990,139 @@ function transcribe(x,opt){
   const tr=track(x);const seg=segment(tr);const notes=seg.notes;
   if(notes.length<2)return {ok:false,reason:'few',tr,notes};
   const tp=opt.bpm?{beat:60/opt.bpm,conf:1}:tempo(notes);
-  const metre=opt.metre||guessMetre(notes,tp.beat);
-  const q=opt.grid?quantiseGrid(notes,tp.beat,metre,opt.grid.t0,opt.grid.lat):quantise(notes,tp.beat,metre);
+  const metre=opt.metre||guessMetre(notes,tp.beat);const fine=opt.fine===1||opt.fine===2?opt.fine:0;
+  const q=opt.grid?quantiseGrid(notes,tp.beat,metre,opt.grid.t0,opt.grid.lat,fine):quantise(notes,tp.beat,metre,fine);
   ensurePhrases(q.ev,metre);
   const K=opt.key||key(q.ev);
   const med=median(q.ev.map(n=>n.k));
   const clef=opt.clef||(med<55?'bass':'treble');
-  return {ok:true,song:{ev:q.ev,metre,K,bpm:60/tp.beat,pickup:q.pickup,clef,offsetCents:Math.round(seg.offset*100)},tr,notes,tempoConf:tp.conf};
+  return {ok:true,song:{ev:q.ev,metre,K,bpm:60/tp.beat,pickup:q.pickup,clef,offsetCents:Math.round(seg.offset*100),fine},tr,notes,tempoConf:tp.conf};
 }
 // re-quantise with a new tempo or metre without listening again
-function requantise(notes,o){const metre=o.metre||guessMetre(notes,60/o.bpm);const q=o.grid?quantiseGrid(notes,60/o.bpm,metre,o.grid.t0,o.grid.lat):quantise(notes,60/o.bpm,metre);return {ev:q.ev,pickup:q.pickup,metre,bpm:o.bpm}}
+// o: {bpm, metre, fine, grid (the count-in click), beats (tapped beats: they then set the tempo)}
+function requantise(notes,o){const metre=o.metre||guessMetre(notes,60/o.bpm),fine=o.fine===1||o.fine===2?o.fine:0;
+  if(o.beats&&o.beats.length>=3){const b=quantiseBeats(notes,o.beats,metre,fine);if(b)return {ev:b.ev,pickup:b.pickup,metre,bpm:b.bpm,fine}}
+  const q=o.grid?quantiseGrid(notes,60/o.bpm,metre,o.grid.t0,o.grid.lat,fine):quantise(notes,60/o.bpm,metre,fine);return {ev:q.ev,pickup:q.pickup,metre,bpm:o.bpm,fine}}
+// The felt beat. In 6/8 it is a dotted crotchet (6 sixteenths), in the other times a crotchet (4). song.bpm always counts
+// crotchets, so the beats a minute a listener would tap are bpm*4/beat, and going to or from 6/8 with the same felt beat
+// multiplies bpm by newBeat/oldBeat (the notes then have to be worked out again: see requantise).
+const pulseOf=song=>song.bpm*4/METRES[song.metre].beat;
+const bpmFor=(pulse,metre)=>pulse*METRES[metre].beat/4;
+// How badly the gaps between the notes fit whole numbers of quavers, if a crotchet lasts 60/bpm seconds (0 = perfectly).
+function quaverMisfit(notes,bpm){const qv=30/bpm;let e=0,n=0;for(let i=1;i<notes.length;i++){const u=(notes[i].t-notes[i-1].t)/qv;if(u>12)continue;const d=u-Math.max(1,Math.round(u));e+=d*d;n++}return Math.sqrt(e/Math.max(1,n))}
+// A tune turns out to be in 6/8. The beat that was found is either a crotchet (two quavers: the notes are already right and
+// only the grouping changes) or the felt beat, a dotted crotchet (three quavers: the notes have to be worked out again half
+// as fast again). The crotchet tempo to use: the one found, unless the other fits the singing clearly better.
+function compoundBpm(notes,bpm){return notes&&notes.length>3&&quaverMisfit(notes,bpm*1.5)<0.85*quaverMisfit(notes,bpm)?bpm*1.5:bpm}
+// Bar lines moved: so that note i starts a bar (i a number), or by delta sixteenths (i null). The first note stays in the
+// first bar; what comes before the first bar line is the lead-in.
+function rebar(song,i,delta){const ev=song.ev,L=METRES[song.metre].len;if(!ev.length)return false;
+  const d=i!=null?(L-(ev[i].s%L))%L:((delta%L)+L)%L;if(!d)return false;
+  for(const n of ev){n.s+=d;n.e+=d}
+  const sh=Math.floor(ev[0].s/L)*L;for(const n of ev){n.s-=sh;n.e-=sh}
+  song.pickup=ev[0].s?L-ev[0].s:0;return true}
+// One note made into two of the same pitch (a repeated note that was run together): cut at the middle, on the grid.
+function splitNote(song,i){const ev=song.ev,n=ev[i];if(!n)return false;const nx=ev[i+1],end=nx&&nx.s>n.s?Math.min(n.e,nx.s):n.e,len=end-n.s;if(len<2)return false;
+  const step=len>=4&&len%2===0&&n.s%2===0?2:1,mid=n.s+Math.max(step,Math.round(len/2/step)*step);if(mid>=end)return false;
+  const b={k:n.k,vel:n.vel||90,s:mid,e:n.e};if(n.t!=null)b.t=+(n.t+(mid-n.s)*60/song.bpm/4).toFixed(3);
+  n.e=mid;ev.splice(i+1,0,b);return true}
+// A note joined to the one before it (a slide or a blip written as a note of its own): the earlier note is held through it.
+function joinNote(song,i){const ev=song.ev,n=ev[i],p=ev[i-1];if(!n||!p)return false;
+  p.e=Math.max(p.e,n.e);if(n.pb){const nx=ev[i+1];if(nx&&!nx.pb)nx.pb=true}ev.splice(i,1);return true}
 
 const NAMES=['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
 const noteName=k=>NAMES[((k%12)+12)%12]+(Math.floor(k/12)-1);
 
-G.TC={SR,PARAMS,quantiseBeats,textTab,fretFor,removeTake,addPart,tuneMatch,TUNES,tuneScore,calibrate,useParams,DEFAULTS,ensurePhrases,phrasesOf,phrasesFromWords,consensus,addTake,place,quantiseGrid,syllabify,countSyllables,setLyrics,setLyricsInOrder,lyricsText,track,yinFrame,segment,tempo,quantise,guessMetre,key,keyFromFifths,spell,toABC,toMIDI,toMusicXML,transcribe,requantise,METRES,noteName,hz2m,median,W,FMIN,FMAX};
+G.TC={SR,PARAMS,pulseOf,bpmFor,rebar,splitNote,joinNote,gridStep,quaverMisfit,compoundBpm,quantiseBeats,textTab,fretFor,removeTake,addPart,tuneMatch,TUNES,tuneScore,calibrate,useParams,DEFAULTS,ensurePhrases,phrasesOf,phrasesFromWords,consensus,addTake,place,quantiseGrid,syllabify,countSyllables,setLyrics,setLyricsInOrder,lyricsText,track,yinFrame,segment,tempo,quantise,guessMetre,key,keyFromFifths,spell,toABC,toMIDI,toMusicXML,transcribe,requantise,METRES,noteName,hz2m,median,W,FMIN,FMAX};
 })(typeof window!=='undefined'?window:globalThis);
+
+// Tunecatcher: files. A backup is a plain ZIP so that it opens on any computer: the songs and settings as text
+// (tunecatcher.json) and every recording as a WAV file. Nothing is compressed when it is written (sound hardly shrinks and
+// the phone need not work for it); a backup that was unpacked and zipped again by another program is still read.
+(function (G) {
+'use strict';
+
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+// the checksum ZIP files carry; pass the result back in as crc to go on over a second piece
+function crc32(bytes, crc) { let c = (crc || 0) ^ -1; for (let i = 0; i < bytes.length; i++) c = CRC[(c ^ bytes[i]) & 255] ^ (c >>> 8); return (c ^ -1) >>> 0; }
+const u8 = p => p instanceof Uint8Array ? p : p instanceof ArrayBuffer ? new Uint8Array(p) : new Uint8Array(p.buffer, p.byteOffset, p.byteLength);
+
+// Writing: add(name, parts) gives the pieces of one file in the ZIP, end() the index that closes it. Join all the pieces in
+// order (new Blob(pieces)). A file can be handed over in several parts (a WAV header and its samples) without joining them.
+function zipWriter(when) {
+  const enc = new TextEncoder(), index = []; let offset = 0, count = 0;
+  const d = when || new Date(), time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), date = (Math.max(0, d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  return {
+    add(name, parts) {
+      const nm = enc.encode(name), bytes = parts.map(u8); let size = 0, crc = 0;
+      for (const b of bytes) { crc = crc32(b, crc); size += b.length; }
+      if (offset + size > 0xFFF00000 || count >= 65000) throw new Error('This is more than one backup file can hold.');
+      const h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true);   // names are UTF-8
+      h.setUint16(10, time, true); h.setUint16(12, date, true); h.setUint32(14, crc, true); h.setUint32(18, size, true); h.setUint32(22, size, true); h.setUint16(26, nm.length, true);
+      const c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
+      c.setUint16(12, time, true); c.setUint16(14, date, true); c.setUint32(16, crc, true); c.setUint32(20, size, true); c.setUint32(24, size, true); c.setUint16(28, nm.length, true); c.setUint32(42, offset, true);
+      index.push(new Uint8Array(c.buffer), nm); offset += 30 + nm.length + size; count++;
+      return [new Uint8Array(h.buffer), nm, ...bytes];
+    },
+    end() {
+      let size = 0; for (const p of index) size += p.length;
+      const e = new DataView(new ArrayBuffer(22));
+      e.setUint32(0, 0x06054b50, true); e.setUint16(8, count, true); e.setUint16(10, count, true); e.setUint32(12, size, true); e.setUint32(16, offset, true);
+      return [...index, new Uint8Array(e.buffer)];
+    },
+  };
+}
+
+// Reading, a piece at a time so a large backup is never all in memory: -> [{name, size, bytes()}]; bytes() resolves to the
+// file's contents and throws if they are damaged.
+async function zipRead(blob) {
+  const grab = async (a, b) => new Uint8Array(await blob.slice(a, b).arrayBuffer());
+  const tailAt = Math.max(0, blob.size - 65557), tail = await grab(tailAt, blob.size), tv = new DataView(tail.buffer);
+  let e = -1; for (let i = tail.length - 22; i >= 0; i--) if (tv.getUint32(i, true) === 0x06054b50) { e = i; break; }
+  if (e < 0) throw new Error('This is not a ZIP file.');
+  const count = tv.getUint16(e + 10, true), cdSize = tv.getUint32(e + 12, true), cdAt = tv.getUint32(e + 16, true);
+  const cd = await grab(cdAt, cdAt + cdSize), cv = new DataView(cd.buffer), dec = new TextDecoder(), out = [];
+  for (let p = 0, n = 0; n < count && p + 46 <= cd.length; n++) {
+    if (cv.getUint32(p, true) !== 0x02014b50) throw new Error('The ZIP file is damaged.');
+    const method = cv.getUint16(p + 10, true), crc = cv.getUint32(p + 16, true), packed = cv.getUint32(p + 20, true), size = cv.getUint32(p + 24, true);
+    const nl = cv.getUint16(p + 28, true), xl = cv.getUint16(p + 30, true), kl = cv.getUint16(p + 32, true), at = cv.getUint32(p + 42, true);
+    const name = dec.decode(cd.subarray(p + 46, p + 46 + nl));
+    out.push({ name, size, async bytes() {
+      const h = await grab(at, at + 30), hv = new DataView(h.buffer); if (hv.getUint32(0, true) !== 0x04034b50) throw new Error('The ZIP file is damaged.');
+      const from = at + 30 + hv.getUint16(26, true) + hv.getUint16(28, true); let data;
+      if (method === 0) data = await grab(from, from + packed);
+      else if (method === 8 && typeof DecompressionStream !== 'undefined') data = new Uint8Array(await new Response(blob.slice(from, from + packed).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+      else throw new Error('This ZIP file is packed in a way Tunecatcher cannot read.');
+      if (data.length !== size || crc32(data) !== crc) throw new Error('“' + name + '” in the backup is damaged.');
+      return data;
+    } });
+    p += 46 + nl + xl + kl;
+  }
+  return out;
+}
+
+// A recording as the app keeps it (16-bit samples, one channel) <-> a WAV file
+function wavHeader(samples, sr) {
+  const b = new DataView(new ArrayBuffer(44)), w = (o, t) => { for (let i = 0; i < t.length; i++) b.setUint8(o + i, t.charCodeAt(i)); };
+  w(0, 'RIFF'); b.setUint32(4, 36 + samples * 2, true); w(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true);
+  b.setUint32(24, sr, true); b.setUint32(28, sr * 2, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); w(36, 'data'); b.setUint32(40, samples * 2, true);
+  return new Uint8Array(b.buffer);
+}
+function wavParse(bytes) {
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), tag = o => String.fromCharCode(bytes[o], bytes[o + 1], bytes[o + 2], bytes[o + 3]);
+  if (bytes.length < 44 || tag(0) !== 'RIFF' || tag(8) !== 'WAVE') throw new Error('Not a WAV file.');
+  let p = 12, sr = 0, ch = 1, bits = 16;
+  while (p + 8 <= bytes.length) { const id = tag(p), sz = v.getUint32(p + 4, true);
+    if (id === 'fmt ') { ch = v.getUint16(p + 10, true); sr = v.getUint32(p + 12, true); bits = v.getUint16(p + 22, true); }
+    if (id === 'data') { if (ch !== 1 || bits !== 16) throw new Error('Not a recording made by Tunecatcher.'); const n = Math.min(sz, bytes.length - p - 8) >> 1, pcm = new Int16Array(n); for (let i = 0; i < n; i++) pcm[i] = v.getInt16(p + 8 + i * 2, true); return { sr, pcm }; }
+    p += 8 + sz + (sz & 1); }
+  throw new Error('Not a WAV file.');
+}
+
+G.TCF = { crc32, zipWriter, zipRead, wavHeader, wavParse };
+})(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script>/* Tunecatcher app: record or open audio, catch the tune, show it as sheet music, play it, edit it, export it. */
 (()=>{
@@ -951,13 +1136,21 @@ const saveSet=()=>store.set('tc.settings',SET);
 let AC=null;const ac=()=>{if(!AC){const C=window.AudioContext||window.webkitAudioContext;AC=new C()}if(AC.state==='suspended')AC.resume();return AC};
 
 /* ---------- recordings kept on the device (IndexedDB), so they can be played, tapped to and shared later ---------- */
-const BUILD='2026-11-22 15:51 1bb5bbd';
-let DB=null;const idb=()=>DB||(DB=new Promise((res,rej)=>{const q=indexedDB.open('tunecatcher',1);q.onupgradeneeded=()=>{const st=q.result.createObjectStore('rec',{keyPath:'id',autoIncrement:true});st.createIndex('song','songId')};q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)}));
+const BUILD='2026-11-28 20:40 e649f03';
+let DB=null;// version 2 (28 Nov 2026) adds an index by date; recordings kept by version 1 stay as they are
+const idb=()=>DB||(DB=new Promise((res,rej)=>{const q=indexedDB.open('tunecatcher',2);
+  q.onupgradeneeded=()=>{const db=q.result,st=db.objectStoreNames.contains('rec')?q.transaction.objectStore('rec'):db.createObjectStore('rec',{keyPath:'id',autoIncrement:true});
+    if(!st.indexNames.contains('song'))st.createIndex('song','songId');if(!st.indexNames.contains('date'))st.createIndex('date','date')};
+  q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)}));
 const tx=async(mode,fn)=>{const db=await idb();return new Promise((res,rej)=>{const t=db.transaction('rec',mode),st=t.objectStore('rec');let out;const r=fn(st);if(r)r.onsuccess=()=>{out=r.result};t.oncomplete=()=>res(out);t.onerror=()=>rej(t.error)})};
 async function recPut(songId,kind,x,sr){try{const pcm=new Int16Array(x.length);for(let i=0;i<x.length;i++)pcm[i]=Math.max(-32767,Math.min(32767,Math.round(x[i]*32767)));
     await tx('readwrite',st=>st.add({songId,kind,sr,pcm,date:Date.now()}));
-    // keep the newest 80 recordings
-    const keys=await tx('readonly',st=>st.getAllKeys());if(keys.length>80)await tx('readwrite',st=>{for(const k of keys.slice(0,keys.length-80))st.delete(k)})}catch(e){toast('The recording could not be kept on this device (storage full?)')}}
+    const gone=await recTrim();if(gone)toast(gone===1?'The oldest recording was removed to make room: the newest '+RECMAX+' are kept. The songs themselves are not affected.':gone+' old recordings were removed: the newest '+RECMAX+' are kept.',5000)}
+  catch(e){toast('The recording could not be kept on this device (storage full?)')}}
+// the newest RECMAX recordings are kept (by the date they were made); returns how many were removed
+const RECMAX=80;
+async function recTrim(){const keys=await tx('readonly',st=>st.index('date').getAllKeys());if(keys.length<=RECMAX)return 0;
+  const old=keys.slice(0,keys.length-RECMAX);await tx('readwrite',st=>{for(const k of old)st.delete(k)});return old.length}
 const recList=async songId=>{try{return (await tx('readonly',st=>st.index('song').getAll(songId)))||[]}catch(e){return []}};
 const recDelSong=async songId=>{try{const ks=await tx('readonly',st=>st.index('song').getAllKeys(songId));await tx('readwrite',st=>{for(const k of ks)st.delete(k)})}catch(e){}};
 // every recording's details without holding all the sound in memory at once
@@ -973,8 +1166,8 @@ async function loadAudio(){const c=S.cur;if(!c||S.audio)return;const r=(await re
 const S={view:'home',cur:null,sel:-1,undo:[],rec:null,audio:null,visual:null,map:[],playing:null};
 // a catch: {id,title,date,song,notes,edited}
 const catches=()=>store.get('tc.catches',[]);
-function saveCur(){if(!S.cur)return;const all=catches().filter(c=>c.id!==S.cur.id);all.unshift(S.cur);if(all.length>40)all.length=40;
-  if(!store.set('tc.catches',all))toast('Could not save on this device (storage full?)')}
+function saveCur(){if(!S.cur)return;const all=catches().filter(c=>c.id!==S.cur.id);all.unshift(S.cur);
+  if(!store.set('tc.catches',all))toast('Could not save: the space for songs on this device is full. Delete some under “Manage songs and recordings”.',6000)}
 
 function show(v){S.view=v;$$('[data-view]').forEach(e=>e.hidden=e.dataset.view!==v);window.scrollTo(0,0);if(v==='home')renderList()}
 function toast(t,ms){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,ms||2600)}
@@ -1000,7 +1193,7 @@ async function fmPlay(id,btn){const same=fmPlaying&&fmPlaying.id===id;fmStop();i
 async function filesOpen(){stopPlay();fmStop();show('files');const box=$('#fmList');box.innerHTML='<p class="tip">Looking…</p>';
   let metas=[];try{metas=await recMeta()}catch(e){}const songs=catches(),by={};for(const m of metas)(by[m.songId]=by[m.songId]||[]).push(m);
   const bytes=metas.reduce((a,m)=>a+m.len*2,0);let est='';try{const e=await navigator.storage.estimate();if(e&&e.quota)est=' The device allows this app about '+(e.quota/1e9).toFixed(1)+' GB.'}catch(e){}
-  $('#fmUsage').textContent=`${songs.length} song${songs.length===1?'':'s'}, ${metas.length} recording${metas.length===1?'':'s'} (${(bytes/1e6).toFixed(1)} MB). The newest 80 recordings are kept.`+est;
+  $('#fmUsage').textContent=`${songs.length} song${songs.length===1?'':'s'}, ${metas.length} recording${metas.length===1?'':'s'} (${(bytes/1e6).toFixed(1)} MB). The newest ${RECMAX} recordings are kept.`+est;fmLast();
   box.innerHTML='';
   const recRow=(m,card)=>{const d=document.createElement('div');d.className='fmrec';d.innerHTML='<span></span><button aria-label="Play">▶</button><button aria-label="Share this recording">share</button><button class="danger" aria-label="Delete this recording">✕</button>';
     d.querySelector('span').innerHTML='';const sp=d.querySelector('span');sp.textContent=kindName(m.kind);const sm=document.createElement('small');sm.textContent=mmss(m.len/m.sr)+' · '+when(m.date);sp.appendChild(sm);
@@ -1024,9 +1217,6 @@ async function filesOpen(){stopPlay();fmStop();show('files');const box=$('#fmLis
   if(by.checks)card('checks','Check recordings',null);
   for(const id of Object.keys(by))card(id,'Other recordings',null);
   if(!box.children.length)box.innerHTML='<p class="tip">Nothing here yet. Songs you catch and their recordings will be listed here.</p>'}
-async function shareEverything(){const metas=await recMeta();if(!metas.length){toast('There are no recordings to share.');return}const songs=catches(),files=[],count={};
-  for(const m of metas){const r=await recGet(m.id);if(!r)continue;const c=songs.find(q=>q.id===m.songId),base=safe(c?c.title:m.songId)+'_'+m.kind;count[base]=(count[base]||0)+1;files.push([wav(pcmToFloat(r.pcm),r.sr),base+(count[base]>1?'_'+count[base]:'')+'.wav'])}
-  files.push([new Blob([JSON.stringify({app:'Tunecatcher',build:BUILD,device:navigator.userAgent,settings:SET,songs,checks:store.get('tc.checks',[])},null,1)],{type:'text/plain'}),'tunecatcher_details.txt']);await giveMany(files)}
 
 /* ---------- recording ---------- */
 function recButtons(){const r=S.rec,on=r&&r.armed;const b=$('#stop');b.textContent=on?'■ Stop':'● Start';b.classList.toggle('recording',!!on);
@@ -1086,14 +1276,18 @@ function stopRec(){const r=S.rec;if(!r)return;S.rec=null;endClicks(r);
 function cancelRec(){const r=S.rec;if(!r)return;S.rec=null;endClicks(r);try{r.proc.disconnect();r.src.disconnect();r.stream.getTracks().forEach(t=>t.stop())}catch(e){}const rt=S.retake,ap=S.addPart||S.wordsTake;S.retake=null;S.addPart=false;S.wordsTake=false;show(S.check?'check':rt||ap?'result':'home')}
 
 // the live view: the note being hummed and a trail of the pitch
-function liveLoop(){const r=S.rec;if(!r)return;
-  const buf=new Float32Array(r.an.fftSize);r.an.getFloatTimeDomainData(buf);
-  const step=r.sr/TC.SR,m=Math.floor(buf.length/step),y=new Float32Array(m);
+// what the microphone hears at this moment: the pitch (a MIDI number with a fraction; NaN for silence or noise) and the level
+function livePitch(an,sr){
+  const buf=new Float32Array(an.fftSize);an.getFloatTimeDomainData(buf);
+  const step=sr/TC.SR,m=Math.floor(buf.length/step),y=new Float32Array(m);
   for(let i=0;i<m;i++){const a=Math.floor(i*step),b=Math.floor((i+1)*step);let s=0;for(let j=a;j<b;j++)s+=buf[j];y[i]=s/(b-a)}
   let rms=0;for(let i=0;i<y.length;i++)rms+=y[i]*y[i];rms=Math.sqrt(rms/y.length);
   let midi=NaN;const need=TC.W+Math.ceil(TC.SR/TC.FMIN)+2;
   if(rms>0.008&&y.length>=need){const d=new Float32Array(need),c=new Float32Array(need);const p=TC.yinFrame(y,0,Math.floor(TC.SR/TC.FMAX),Math.ceil(TC.SR/TC.FMIN),d,c);
     if(p.conf>0.6&&p.f>TC.FMIN&&p.f<TC.FMAX)midi=TC.hz2m(p.f)}
+  return {midi,rms}}
+function liveLoop(){const r=S.rec;if(!r)return;
+  const {midi,rms}=livePitch(r.an,r.sr);
   r.trail.push(midi);if(r.trail.length>240)r.trail.shift();
   const waiting=r.armed&&AC.currentTime<r.goAt;
   // a rough running list of the notes as they are hummed (the proper working-out happens at the end)
@@ -1103,7 +1297,7 @@ function liveLoop(){const r=S.rec;if(!r)return;
     if(L.cur&&!L.cur.shown&&tn-L.cur.t0>=130){L.cur.shown=true;L.list.push(st);const e=document.createElement('span');e.textContent=TC.noteName(st);const box=$('#liveNotes');box.appendChild(e);while(box.children.length>14)box.firstChild.remove()}}
   else if(L.cur&&tn-L.cur.seen>95){L.cur=null;L.recent=[]}
   const secs=r.armed&&!waiting?AC.currentTime-r.goAt:0;if(r.armed&&r.waitShown!==waiting){r.waitShown=waiting;recButtons()}
-  $('#recTime').textContent=`${Math.floor(secs/60)}:${String(Math.floor(secs%60)).padStart(2,'0')}`;
+  $('#recTime').textContent=`${Math.floor(secs/60)}:${String(Math.floor(secs%60)).padStart(2,'0')} / ${Math.floor(MAXREC/60)}:${String(MAXREC%60).padStart(2,'0')}`;
   const ck=r.click,now=AC.currentTime;let counting=false;
   if(ck){const b=Math.floor((now-ck.first)/ck.beat);counting=now<ck.downbeat;const bi=((b%ck.beats)+ck.beats)%ck.beats,frac=(now-ck.first)/ck.beat-b;
     $$('#beatDots i').forEach((e,i)=>{e.classList.toggle('on',now>=ck.first&&i===bi&&frac<0.35);e.classList.toggle('one',i===0)})}
@@ -1143,7 +1337,7 @@ async function analyseRetake(x,sr,rt){recPut(S.cur.id,'phrase'+(rt.pi+1)+'_take'
   toast(`Phrase ${rt.pi+1}: ${h.takes.length} takes`+(un?`, ${un} note${un>1?'s':''} to check (orange)`:', all agreed'),3500)}
 // a further part of the song, sung separately and joined on the end
 async function analysePart(x,sr){recPut(S.cur.id,'part',x,sr);show('work');$('#workMsg').textContent='Adding the next part…';await new Promise(r=>setTimeout(r,60));
-  const y=await prep(x,sr),c=S.cur,r=TC.transcribe(y,{bpm:c.song.bpm,metre:c.song.metre,key:c.song.K});
+  const y=await prep(x,sr),c=S.cur,r=TC.transcribe(y,{bpm:c.song.bpm,metre:c.song.metre,key:c.song.K,fine:fineOf(c.song)});
   if(!r.ok){toast('No clear tune in that part. Try it again.',4000);show('result');return}
   push();if(c.words){c.wordsTyped=TC.lyricsText(c.song.ev);c.words=null}
   TC.addPart(c.song,r.song);c.parts=(c.parts||1)+1;c.edited=true;S.sel=-1;saveCur();show('result');syncControls();render();toast('Part '+c.parts+' added: '+r.song.ev.length+' notes',3000)}
@@ -1182,7 +1376,7 @@ async function analyse(x,sr,title,opt){opt=opt||{};
   r.song.ev.forEach(n=>{n.t=+n.t.toFixed(3)});
   if(SET.phr!==2){for(const n of r.song.ev)delete n.pb;TC.ensurePhrases(r.song.ev,r.song.metre,SET.phr)}
   const heard=JSON.parse(JSON.stringify(r.song));   // the app's own version, kept untouched beside the user's corrections
-  S.cur={id:Date.now().toString(36),title,date:Date.now(),song:r.song,heard,notes,edited:false,grid:opt.grid||null};S.undo=[];S.sel=-1;
+  S.cur={id:Date.now().toString(36),title,date:Date.now(),song:r.song,heard,notes,edited:false,grid:opt.grid||null,rhythmOk:!!opt.grid};S.undo=[];S.sel=-1;
   saveCur();recPut(S.cur.id,'song',x,sr);openResult();
   if(SET.words)listenWords();
 }
@@ -1231,10 +1425,22 @@ function relyric(){const c=S.cur;if(c.words)TC.setLyrics(c.song.ev,c.words);else
 function openResult(){const c0=S.cur;if(c0&&c0.phv!==2){if(!c0.song.ev.some(n=>n.takes)&&!c0.parts){for(const n of c0.song.ev)delete n.pb;TC.ensurePhrases(c0.song.ev,c0.song.metre,SET.phr)}c0.phv=2;saveCur()}
   show('result');$('#title').value=S.cur.title;$('#playRec').hidden=!S.audio;$('#wavBtn').hidden=!S.audio;
   $('#wordsListen').hidden=!S.y;$('#tapRow').hidden=!S.audio;$('#wordsStatus').textContent='';$('#wordsText').value=TC.lyricsText(S.cur.song.ev)||S.cur.wordsTyped||'';syncControls();render()}
-function changed(c){if(!c.heard)return null;const a=c.heard.ev.map(n=>n.k),b=c.song.ev.map(n=>n.k),tr=(c.song.ev[0]&&c.heard.ev[0])?0:0;
-  const N=a.length,M=b.length;let prev=Array.from({length:M+1},(_,j)=>j);for(let i=1;i<=N;i++){const cur=[i];for(let j=1;j<=M;j++)cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));prev=cur}return prev[M]}
-function syncControls(){const s=S.cur.song;
-  $('#keySel').value=`${s.K.fifths}|${s.K.mode}`;$('#metreSel').value=s.metre;$('#clefSel').value=s.clef;$('#bpm').textContent=Math.round(s.bpm);
+// how many notes differ between what the app first wrote and the song now: changed, added or removed. Moving the whole
+// tune up or down is not a correction, so the count is taken at whichever transposition makes it smallest.
+function changed(c){if(!c.heard)return null;const a=c.heard.ev.map(n=>n.k),b=c.song.ev.map(n=>n.k),N=a.length,M=b.length;
+  const dist=tr=>{let prev=Array.from({length:M+1},(_,j)=>j);for(let i=1;i<=N;i++){const cur=[i];for(let j=1;j<=M;j++)cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]+tr===b[j-1]?0:1));prev=cur}return prev[M]};
+  let best=dist(0);for(let tr=-24;tr<=24&&best;tr++)if(tr)best=Math.min(best,dist(tr));return best}
+// songs caught before 28 Nov 2026 carry no choice of shortest note: they were written with semiquavers
+const fineOf=song=>song.fine==null?1:song.fine;
+function syncControls(){const s=S.cur.song,six=TC.METRES[s.metre].beat===6;
+  $('#keySel').value=`${s.K.fifths}|${s.K.mode}`;$('#clefSel').value=s.clef;
+  // the tempo shown is the felt beat: a crotchet, or in 6/8 a dotted crotchet
+  $('#bpm').textContent=(six?'♩. ':'♩ ')+Math.round(TC.pulseOf(s));$('#half').textContent=six?'×⅔':'½';$('#double').textContent=six?'×1½':'×2';
+  $$('#metreSeg button').forEach(b=>b.classList.toggle('on',b.dataset.metre===s.metre));
+  const step=TC.gridStep(60/s.bpm,fineOf(s));$$('#fineSeg button').forEach(b=>b.classList.toggle('on',+b.dataset.fine===step));
+  const ask=!S.cur.rhythmOk;$('#rhythmBox').classList.toggle('ask',ask);$('#rhythmHint').hidden=!ask;
+  $('#rhythmAsk').innerHTML=ask?'check these first <button id="rhythmOk">they are right</button>':'';
+  if(ask)$('#rhythmOk').onclick=()=>{S.cur.rhythmOk=true;saveCur();syncControls()};
   $('#undo').disabled=!S.undo.length}
 function render(){
   const s=S.cur.song;const {abc,map}=TC.toABC(s,{title:''});S.map=map;S.abc=abc;
@@ -1246,7 +1452,7 @@ function render(){
   s.ev.forEach((n,i)=>{if(n.un)for(const a of elsFor(i))(a.elemset||[]).forEach(e=>e.classList&&e.classList.add('tc-unsure'))});
   if(S.sel>=0)mark(S.sel);
   renderPhrases();renderTab();
-  $('#meta').textContent=`${s.K.name} · ${s.metre} · ${Math.round(s.bpm)} bpm · ${s.ev.length} notes`+(s.offsetCents?` · sung ${s.offsetCents>0?'+':''}${s.offsetCents} cents from A440`:'');
+  $('#meta').textContent=`${s.K.name} · ${s.metre} · ${Math.round(TC.pulseOf(s))} bpm · ${s.ev.length} notes`+(s.offsetCents?` · sung ${s.offsetCents>0?'+':''}${s.offsetCents} cents from A440`:'');
   $('#editBar').hidden=S.sel<0;
   {const d=changed(S.cur);if(d)$('#meta').textContent+=` · you corrected ${d} note${d>1?'s':''}`}
   if(S.sel>=0){const n=s.ev[S.sel];$('#selName').textContent=spelt(n.k)}
@@ -1271,18 +1477,52 @@ const OPS={
   longer:s=>{const n=s.ev[S.sel];n.e++;shiftFrom(s.ev,S.sel,1)},
   shorter:s=>{const n=s.ev[S.sel];if(n.e-n.s<=1)return;n.e--;shiftFrom(s.ev,S.sel,-1)},
   del:s=>{const n=s.ev[S.sel],d=n.e-n.s,nx=s.ev[S.sel+1];if(n.pb&&nx&&!nx.pb)nx.pb=true;s.ev.splice(S.sel,1);for(let j=S.sel;j<s.ev.length;j++){s.ev[j].s-=d;s.ev[j].e-=d}S.sel=Math.min(S.sel,s.ev.length-1)},
+  // one note into two of the same pitch (a repeated note that ran together); nothing after it moves
+  split:s=>{if(!TC.splitNote(s,S.sel)){toast('Too short to split: make it longer first.');return}relyric();beep(s.ev[S.sel].k,.12);setTimeout(()=>beep(s.ev[S.sel]?s.ev[S.sel].k:60,.12),170)},
+  // this note joined to the one before it (a slide or a blip written as a note); nothing after it moves
+  join:s=>{if(S.sel<1){toast('The first note has nothing before it to join to.');return}TC.joinNote(s,S.sel);S.sel--;relyric()},
+  // this note is beat one of a bar: the bar lines move to fit, and the choice is remembered when the rhythm is worked out again
+  beat1:s=>{const n=s.ev[S.sel];TC.rebar(s,S.sel);S.cur.one=n.t==null?null:+n.t;S.cur.rhythmOk=true},
 };
 function undo(){if(!S.undo.length)return;S.cur.song=JSON.parse(S.undo.pop());S.sel=-1;saveCur();syncControls();render()}
 function setKey(v){const [f,m]=v.split('|');edit(s=>{s.K=TC.keyFromFifths(+f,m)})}
-function setMetre(mt){edit(s=>{const p=TC.place(s.ev,mt);s.ev=p.ev;s.pickup=p.pickup;s.metre=mt})}
+// The note the user chose as beat one (S.cur.one: its time in the recording) keeps its place when the bars are laid out again.
+function keepOne(s){const t=S.cur.one;if(t==null)return;let b=-1,bd=0.08;s.ev.forEach((n,i)=>{if(n.t!=null&&Math.abs(n.t-t)<bd){bd=Math.abs(n.t-t);b=i}});if(b>=0)TC.rebar(s,b)}
+// May the rhythm be worked out again from the humming? It loses phrase takes, added parts and note edits (Undo restores them).
+function mayRetime(){const c=S.cur;
+  if(!c.notes||!c.notes.length){toast('This song was saved without its humming, so its rhythm cannot be worked out again.',4500);return false}
+  if((c.song.ev.some(n=>n.takes)||c.parts)&&!confirm('This works the rhythm out again from the first recording, so phrase takes and added parts will be lost (Undo brings them back). Go on?'))return false;
+  if(c.edited&&!confirm('This works the rhythm out again from your humming, so your note edits will be lost (Undo brings them back). Go on?'))return false;
+  return true}
+// The rhythm worked out again from the notes as hummed. o: what is new (bpm, metre, fine); the rest stays as the song has it.
+function retime(o){const c=S.cur;
+  edit(s=>{const r=TC.requantise(c.notes,{bpm:s.bpm,metre:s.metre,fine:fineOf(s),grid:c.grid,beats:c.beats,...o});
+    s.ev=r.ev;s.pickup=r.pickup;s.bpm=r.bpm;s.metre=r.metre;s.fine=r.fine;keepOne(s);
+    TC.ensurePhrases(s.ev,s.metre,SET.phr);relyric();if(c.words)TC.phrasesFromWords(s.ev)});
+  c.edited=false;c.parts=0;saveCur()}
+// The time signature. Between 3/4, 4/4 and 2/4 only the bar lines move. Into 6/8 the felt beat becomes a dotted crotchet:
+// usually the notes stand as they are (the beat that was found was a crotchet, two quavers) and only their grouping changes;
+// when the singing fits three quavers to the found beat clearly better, the notes are worked out again half as fast again.
+function setMetre(mt){const c=S.cur,s0=c.song;if(mt===s0.metre)return;
+  const free=c.notes&&c.notes.length&&!s0.ev.some(n=>n.takes)&&!c.parts&&!c.beats&&!c.grid&&!c.edited;
+  const bpm=mt==='6/8'&&free?Math.round(TC.compoundBpm(c.notes,s0.bpm)):s0.bpm;
+  if(bpm!==s0.bpm)retime({bpm,metre:mt});
+  else edit(s=>{const p=TC.place(s.ev,mt);s.ev=p.ev;s.pickup=p.pickup;s.metre=mt;keepOne(s)});
+  if(mt==='6/8')toast('6/8: two beats in a bar, three quavers to a beat. If it looks wrong, try ×1½ or ×⅔ beside the tempo.',5000)}
+// Nothing shorter than a quaver (2) or a semiquaver (1) is written.
+function setFine(f){const c=S.cur,s=c.song;if(TC.gridStep(60/s.bpm,fineOf(s))===f)return;
+  if(f===1&&TC.gridStep(60/s.bpm,1)===2){toast('At this tempo a semiquaver would last under a tenth of a second, too quick to sing. If the tune is really half as fast, press ½ first.',6000);return}
+  if(!mayRetime())return;retime({fine:f})}
+// The bar lines a beat later (+1) or earlier (-1) in the tune.
+function barShift(dir){const c=S.cur;edit(s=>{TC.rebar(s,null,-dir*TC.METRES[s.metre].beat);const L=TC.METRES[s.metre].len,n=s.ev.find(n=>n.s%L===0);c.one=n&&n.t!=null?+n.t:null});c.rhythmOk=true;saveCur();syncControls()}
 function setTempo(bpm){bpm=Math.max(30,Math.min(260,Math.round(bpm)));const c=S.cur;
   if(c.song.ev.some(n=>n.takes)||c.parts){   // with several takes the notes stay as they are: only the speed changes (½ and ×2 rescale the note values)
     const f=bpm/c.song.bpm,sc=Math.abs(f-2)<0.05?2:Math.abs(f-0.5)<0.03?0.5:1;
     edit(s=>{if(sc!==1){const z=s.ev[0].s;let last=-1;for(const n of s.ev){let a=Math.round((n.s-z)*sc),b=Math.round((n.e-z)*sc);if(a<=last)a=last+1;if(b<=a)b=a+1;last=a;n.s=a;n.e=b}
       for(let i=0;i<s.ev.length-1;i++)if(s.ev[i].e>s.ev[i+1].s)s.ev[i].e=s.ev[i+1].s;for(const n of s.ev){delete n.takes;delete n.p0}const p=TC.place(s.ev,s.metre);s.ev=p.ev;s.pickup=p.pickup}s.bpm=bpm});return}
-  if(c.edited&&!confirm('Changing the tempo works the rhythm out again from your humming, so your note edits will be lost (Undo brings them back). Go on?'))return;
-  const grid=c.grid&&Math.abs(bpm-c.song.bpm)<0.5?c.grid:null;if(!grid)c.grid=null;
-  edit(s=>{const r=TC.requantise(c.notes,{bpm,metre:s.metre,grid});s.ev=r.ev;s.pickup=r.pickup;s.bpm=bpm;TC.ensurePhrases(s.ev,s.metre,SET.phr);relyric();if(c.words)TC.phrasesFromWords(s.ev)});c.edited=false}
+  if(!mayRetime())return;
+  if(Math.abs(bpm-c.song.bpm)>=0.5){c.grid=null;c.beats=null}   // a new tempo overrides the click and the tapped beat
+  retime({bpm})}
 function transposeAll(d){edit(s=>{for(const n of s.ev)n.k+=d;const f=((s.K.fifths+7*d)%12+12+6)%12-6;s.K=TC.keyFromFifths(f===6&&s.K.fifths<0?-6:f,s.K.mode)})}
 
 /* ---------- sound ---------- */
@@ -1321,15 +1561,18 @@ function tapHit(){if(!TAP.src)return;const t=AC.currentTime-TAP.t0-(AC.outputLat
   const p=$('#tapPad');p.classList.add('hit');setTimeout(()=>p.classList.remove('hit'),70);$('#tapCount').textContent=TAP.taps.length+' taps';$('#tapDone').disabled=TAP.taps.length<4}
 function tapUse(){tapStop();$('#tapDlg').close();const c=S.cur;
   if((c.song.ev.some(n=>n.takes)||c.parts)&&!confirm('This works the rhythm out again from the first recording, so phrase takes and added parts will be lost (Undo brings them back). Go on?'))return;
-  const r=TC.quantiseBeats(c.notes,TAP.taps,c.song.metre);if(!r){toast('Not enough taps.');return}
-  edit(s=>{s.ev=r.ev;s.pickup=r.pickup;s.bpm=Math.round(r.bpm);TC.ensurePhrases(s.ev,s.metre,SET.phr);relyric();if(c.words)TC.phrasesFromWords(s.ev)});c.grid=null;c.parts=0;c.beats=TAP.taps.map(t=>+t.toFixed(3));c.edited=false;saveCur();
-  toast('Bars and note lengths now follow your '+TAP.taps.length+' taps ('+Math.round(r.bpm)+' bpm)',3500)}
+  const r=TC.quantiseBeats(c.notes,TAP.taps,c.song.metre,fineOf(c.song));if(!r){toast('Not enough taps.');return}
+  edit(s=>{s.ev=r.ev;s.pickup=r.pickup;s.bpm=Math.round(r.bpm);TC.ensurePhrases(s.ev,s.metre,SET.phr);relyric();if(c.words)TC.phrasesFromWords(s.ev)});c.grid=null;c.parts=0;c.beats=TAP.taps.map(t=>+t.toFixed(3));c.one=null;c.rhythmOk=true;c.edited=false;saveCur();syncControls();
+  toast('Bars and note lengths now follow your '+TAP.taps.length+' taps ('+Math.round(TC.pulseOf(c.song))+' beats a minute)',3500)}
 
 /* ---------- export ---------- */
 const safe=t=>(t||'tune').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'_')||'tune';
 const b64=blob=>new Promise(res=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.readAsDataURL(blob)});
 // inside the Android app there is no browser download or share: the files go to Android's own share sheet
-async function nativeShare(files,title){const out=[];for(const [b,n] of files)out.push({name:n,mime:b.type||'application/octet-stream',b64:await b64(b)});window.TCNative.share(JSON.stringify(out),title||files[0][1])}
+async function nativeShare(files,title){const N=window.TCNative;
+  if(files.length===1&&N.fileStart&&files[0][0].size>2e6){   // one long text would not fit through: a big file goes across in pieces
+    const [b,n]=files[0],CH=3*262144;N.fileStart(n);for(let o=0;o<b.size;o+=CH)N.fileAppend(await b64(b.slice(o,o+CH)));N.fileShare(b.type||'application/octet-stream',title||n);return}
+  const out=[];for(const [b,n] of files)out.push({name:n,mime:b.type||'application/octet-stream',b64:await b64(b)});window.TCNative.share(JSON.stringify(out),title||files[0][1])}
 async function give(blob,name){
   if(window.TCNative)return nativeShare([[blob,name]],name);
   if(navigator.canShare&&window.File){const f=new File([blob],name,{type:blob.type});if(navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:name});return}catch(e){if(e.name==='AbortError')return}}}
@@ -1356,16 +1599,101 @@ const EXPORTS={
 };
 
 /* ---------- wiring ---------- */
+/* ---------- backup and restore ---------- */
+const stamp=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+function fmLast(){const b=store.get('tc.lastBackup',null);$('#fmLast').textContent=b?'last made '+when(b.date):'none made yet'}
+// One ZIP file: tunecatcher.json (songs, settings, check results, the list of recordings) and each recording as a WAV file.
+// The recordings are packed one at a time, so the whole backup is never in memory at once.
+async function backupMake(){
+  const btn=$('#fmBackup'),say=t=>{btn.textContent=t};btn.disabled=true;
+  try{
+    const songs=catches(),metas=await recMeta(),z=TCF.zipWriter(),pieces=[],index=[],enc=new TextEncoder();
+    for(let n=0;n<metas.length;n++){
+      say(`Packing recording ${n+1} of ${metas.length}…`);
+      const r=await recGet(metas[n].id);if(!r)continue;
+      const c=songs.find(q=>q.id===r.songId),file=`recordings/${String(n+1).padStart(3,'0')}_${safe(c?c.title:r.songId)}_${safe(r.kind)}.wav`;
+      index.push({file,songId:r.songId,kind:r.kind,sr:r.sr,date:r.date,samples:r.pcm.length});
+      pieces.push(new Blob(z.add(file,[TCF.wavHeader(r.pcm.length,r.sr),r.pcm])));
+      await new Promise(q=>setTimeout(q,0))}
+    const made=new Date(),info={app:'Tunecatcher',backup:1,made:made.toISOString(),build:BUILD,device:navigator.userAgent,settings:SET,songs,checks:store.get('tc.checks',[]),recordings:index};
+    pieces.push(new Blob(z.add('tunecatcher.json',[enc.encode(JSON.stringify(info,null,1))])));
+    pieces.push(new Blob(z.add('README.txt',[enc.encode('A backup of Tunecatcher made on '+made.toString()+'.\n\n'+songs.length+' songs and '+index.length+' recordings.\n\ntunecatcher.json holds the songs, the settings and the list of recordings; the recordings folder holds each recording as a WAV file.\n\nTo put it back: in Tunecatcher, "Manage songs and recordings" > "Restore from a backup", and choose this ZIP file as it is.\n')])));
+    pieces.push(new Blob(z.end()));
+    const blob=new Blob(pieces,{type:'application/zip'});
+    say('Handing the file over…');await give(blob,`Tunecatcher-backup-${stamp(made)}.zip`);
+    store.set('tc.lastBackup',{date:made.getTime(),songs:songs.length,recs:index.length});fmLast();
+    toast(`Backup made: ${songs.length} song${songs.length===1?'':'s'}, ${index.length} recording${index.length===1?'':'s'}, ${(blob.size/1e6).toFixed(1)} MB. Keep the file somewhere off this phone.`,7000)}
+  catch(e){toast('The backup could not be made: '+((e&&e.message)||e),7000)}
+  btn.disabled=false;say('Back up everything')}
+// Restore, in two steps: first the file is read and the dialog says what it holds and what would be added; nothing is
+// changed until Restore is pressed. Songs already here are kept unless "replace" is ticked.
+let RS=null;
+async function restoreOpen(file){if(!file)return;
+  try{
+    const files=await TCF.zipRead(file),jf=files.find(f=>f.name==='tunecatcher.json');if(!jf)throw new Error('This ZIP file is not a Tunecatcher backup.');
+    const info=JSON.parse(new TextDecoder().decode(await jf.bytes()));if(info.app!=='Tunecatcher'||!Array.isArray(info.songs))throw new Error('This file is not a Tunecatcher backup.');
+    const ids=new Set(catches().map(c=>c.id)),fresh=info.songs.filter(c=>!ids.has(c.id)),same=info.songs.length-fresh.length;
+    const names=new Set(files.map(f=>f.name)),recs=(info.recordings||[]).filter(r=>names.has(r.file));
+    const have=new Set((await recMeta()).map(m=>m.songId+'|'+m.kind+'|'+m.date)),newRecs=recs.filter(r=>!have.has(r.songId+'|'+r.kind+'|'+r.date));
+    RS={files,info,fresh,same,newRecs};const d=new Date(info.made),pl=(n,w)=>n+' '+w+(n===1?'':'s');
+    $('#rsWhat').textContent=`This backup was made on ${d.toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'})} at ${d.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'})}. It holds ${pl(info.songs.length,'song')} and ${pl(recs.length,'recording')}, and it reads without a fault.`;
+    $('#rsPlan').textContent=fresh.length||newRecs.length?`Not on this device yet, to be added: ${pl(fresh.length,'song')} and ${pl(newRecs.length,'recording')}.`+(same?` Already here: ${pl(same,'song')}.`:''):'Everything in it is already on this device.';
+    $('#rsReplaceRow').hidden=!same;$('#rsReplace').checked=false;$('#rsGo').disabled=false;$('#rsGo').hidden=!(fresh.length||newRecs.length||same);$('#restoreDlg').showModal()}
+  catch(e){toast((e&&e.message)||'That file could not be read.',6000)}}
+async function restoreGo(){const r=RS;if(!r)return;$('#rsGo').disabled=true;
+  try{
+    const here=catches(),replace=$('#rsReplace').checked,inBackup=new Set(r.info.songs.map(c=>c.id));
+    const all=(replace?here.filter(c=>!inBackup.has(c.id)).concat(r.info.songs):here.concat(r.fresh)).sort((a,b)=>b.date-a.date);
+    if(!store.set('tc.catches',all))throw new Error('the space for songs on this device is full.');
+    if(!here.length&&r.info.settings){Object.assign(SET,r.info.settings);saveSet()}   // an empty app takes the backup's settings too
+    const ck=store.get('tc.checks',[]),seen=new Set(ck.map(c=>JSON.stringify(c)));for(const c of r.info.checks||[])if(!seen.has(JSON.stringify(c)))ck.push(c);
+    store.set('tc.checks',ck.sort((a,b)=>(a.date||0)-(b.date||0)).slice(-200));
+    let added=0,bad=0;
+    for(const m of r.newRecs){$('#rsPlan').textContent=`Recording ${added+bad+1} of ${r.newRecs.length}…`;
+      try{const w=TCF.wavParse(await r.files.find(f=>f.name===m.file).bytes());await tx('readwrite',st=>{st.add({songId:m.songId,kind:m.kind,sr:w.sr,pcm:w.pcm,date:m.date})});added++}catch(e){bad++}}
+    const gone=await recTrim(),songsIn=replace?r.info.songs.length:r.fresh.length;
+    $('#restoreDlg').close();RS=null;if(S.cur&&inBackup.has(S.cur.id))S.cur=null;filesOpen();
+    toast(`Restored ${songsIn} song${songsIn===1?'':'s'} and ${added} recording${added===1?'':'s'}.`+(bad?` ${bad} recording${bad===1?' was':'s were'} damaged in the backup and left out.`:'')+(gone?` Only the newest ${RECMAX} recordings are kept: ${gone} older ones were dropped.`:''),7000)}
+  catch(e){toast('Restore stopped: '+((e&&e.message)||e),7000);$('#rsGo').disabled=false}}
+
+/* ---------- one note corrected by singing it ---------- */
+// The notes leading up to the chosen note are played, then the app listens: the pitch held steadily for a third of a second
+// becomes the note. Pitches are taken as the app itself plays them (A = 440), since that is what the singer has just heard.
+let SING=null;
+async function singNote(){
+  if(SING){singStop('');return}
+  if(S.sel<0)return;const i=S.sel,s=S.cur.song,ctx=ac();stopPlay();
+  let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}catch(e){toast('The microphone is not available.');return}
+  if(S.sel!==i||S.view!=='result'){stream.getTracks().forEach(t=>t.stop());return}
+  const sx=60/s.bpm/4,from=Math.max(0,i-3),t0=ctx.currentTime+0.1;let end=t0;
+  for(let j=from;j<i;j++){const n=s.ev[j],a=t0+(n.s-s.ev[from].s)*sx,d=Math.min(1.2,(n.e-n.s)*sx);voice(ctx,n.k,a,d,n.vel,ctx.destination);end=Math.max(end,a+d)}
+  const src=ctx.createMediaStreamSource(stream),an=ctx.createAnalyser();an.fftSize=4096;src.connect(an);
+  const g=SING={stream,src,i,listenAt:end+0.25,until:end+8.25,recent:[],raf:0};
+  $('#singNote').classList.add('listening');$('#singMsg').hidden=false;$('#singMsg').textContent=from<i?'Listen, then sing the next note and hold it…':'Sing the note and hold it…';
+  const loop=()=>{if(SING!==g)return;const now=ctx.currentTime;
+    if(S.sel!==i||S.view!=='result'){singStop('');return}
+    if(now>g.until){singStop('No steady note was heard. Try again, holding the note a little longer.');return}
+    if(now>=g.listenAt){const m=livePitch(an,ctx.sampleRate).midi;
+      if(isNaN(m)){g.recent=[];$('#singMsg').textContent='Sing the note and hold it…'}
+      else{g.recent.push({m,t:now});while(now-g.recent[0].t>0.4)g.recent.shift();
+        const k=Math.round(g.recent.map(r=>r.m).sort((a,b)=>a-b)[g.recent.length>>1]);$('#singMsg').textContent='Hearing '+spelt(k)+'…';
+        if(g.recent.length>=10&&now-g.recent[0].t>=0.33&&g.recent.filter(r=>Math.round(r.m)===k).length>=0.8*g.recent.length){
+          singStop('');edit(song=>{const n=song.ev[i];if(n){delete n.un;n.k=k}});beep(k,0.45);toast('Set to '+spelt(k)+'. Not right? Sing it again, or use ♭ and ♯.',3500);return}}}
+    g.raf=requestAnimationFrame(loop)};loop()}
+function singStop(msg){const g=SING;if(!g)return;SING=null;cancelAnimationFrame(g.raf);try{g.src.disconnect();g.stream.getTracks().forEach(t=>t.stop())}catch(e){}
+  $('#singNote').classList.remove('listening');$('#singMsg').hidden=true;if(msg)toast(msg,4000)}
+
 function init(){
   // keys for the key menu
   const ks=$('#keySel');for(const mode of ['major','minor'])for(let f=-6;f<=6;f++){const K=TC.keyFromFifths(f,mode);const o=document.createElement('option');o.value=`${f}|${mode}`;o.textContent=K.name;ks.appendChild(o)}
   $('#catch').onclick=startRec;$('#stop').onclick=()=>{const r=S.rec;if(r&&!r.armed)r.arm();else stopRec()};$('#cancel').onclick=cancelRec;
   $('#file').onchange=e=>{openFile(e.target.files[0]);e.target.value=''};
-  $('#home').onclick=()=>{stopPlay();if(S.rec)cancelRec();S.check=null;show('home')};
+  $('#home').onclick=()=>{stopPlay();singStop('');if(S.rec)cancelRec();S.check=null;show('home')};
   $('#again').onclick=()=>{stopPlay();startRec()};
   $('#addPart').onclick=()=>{stopPlay();S.addPart=true;startRec()};
   const ct=$('#ckTune');for(const t of TC.TUNES){const o=document.createElement('option');o.value=t.id;o.textContent=t.name;ct.appendChild(o)}ct.onchange=ckTune;
-  $('#filesBtn').onclick=filesOpen;$('#fmBack').onclick=()=>{fmStop();show('home')};$('#fmShareAll').onclick=shareEverything;
+  $('#filesBtn').onclick=filesOpen;$('#fmBack').onclick=()=>{fmStop();show('home')};$('#fmBackup').onclick=backupMake;
+  $('#fmRestore').onchange=e=>{restoreOpen(e.target.files[0]);e.target.value=''};$('#rsCancel').onclick=()=>$('#restoreDlg').close();$('#rsGo').onclick=restoreGo;
   $('#checkBtn').onclick=checkOpen;$('#ckBack').onclick=()=>show('home');
   $('#ckGo').onclick=()=>{S.check={tune:TC.TUNES.find(t=>t.id===ct.value),how:$('#ckHow').value};startRec()};
   $('#ckSave').onclick=()=>{const c=S.lastCheck;if(c)give(wav(c.audio.x,c.audio.sr),`check_${c.tune.id}_${c.how}_${c.right}of${c.tune.k.length}.wav`)};
@@ -1377,15 +1705,18 @@ function init(){
   $('#done').onclick=()=>select(-1);
   $('#undo').onclick=undo;
   $('#keySel').onchange=e=>setKey(e.target.value);
-  $('#metreSel').onchange=e=>setMetre(e.target.value);
+  $$('#metreSeg button').forEach(b=>b.onclick=()=>setMetre(b.dataset.metre));$$('#fineSeg button').forEach(b=>b.onclick=()=>setFine(+b.dataset.fine));
+  $('#barBack').onclick=()=>barShift(-1);$('#barOn').onclick=()=>barShift(1);$('#singNote').onclick=singNote;
   $('#clefSel').onchange=e=>edit(s=>{s.clef=e.target.value});
   $('#posInput').oninput=e=>{const was=SET.pos>0;SET.pos=+e.target.value;saveSet();if(was!==(SET.pos>0))render();else renderTab()};
   $('#copyTab').onclick=async()=>{const t=(S.cur.title?S.cur.title+'\n\n':'')+$('#tabText').textContent;try{await navigator.clipboard.writeText(t);toast('Tab copied')}catch(e){give(new Blob([t],{type:'text/plain'}),safe(S.cur.title)+'_tab.txt')}};
   $('#phrSel').value=String(SET.phr);$('#phrSel').onchange=e=>{const c=S.cur;if((c.song.ev.some(n=>n.takes))&&!confirm('Dividing the song again keeps the notes but forgets the takes of each phrase. Go on?')){e.target.value=String(SET.phr);return}
     SET.phr=+e.target.value;saveSet();edit(s=>{for(const n of s.ev){delete n.pb;delete n.takes;delete n.p0}TC.ensurePhrases(s.ev,s.metre,SET.phr);if(c.words)TC.phrasesFromWords(s.ev)})};
   $('#tabSel').value=SET.tab||'';$('#tabSel').onchange=e=>{SET.tab=e.target.value;saveSet();render();const lo=Math.min(...S.cur.song.ev.map(n=>n.k));if(SET.tab&&lo<40)toast('Some notes are below the guitar’s lowest string. Use Transpose + to bring the tune up.',5000)};
-  $('#slower').onclick=()=>setTempo(S.cur.song.bpm-4);$('#faster').onclick=()=>setTempo(S.cur.song.bpm+4);
-  $('#half').onclick=()=>setTempo(S.cur.song.bpm/2);$('#double').onclick=()=>setTempo(S.cur.song.bpm*2);
+  // − and + move the felt beat by 4 a minute; the outer buttons halve and double it, or in 6/8 switch between two and three quavers to the beat that was found
+  const pulse=d=>{const s=S.cur.song;setTempo(TC.bpmFor(Math.round(TC.pulseOf(s))+d,s.metre))},six=()=>S.cur.song.metre==='6/8';
+  $('#slower').onclick=()=>pulse(-4);$('#faster').onclick=()=>pulse(4);
+  $('#half').onclick=()=>setTempo(S.cur.song.bpm*(six()?2/3:1/2));$('#double').onclick=()=>setTempo(S.cur.song.bpm*(six()?1.5:2));
   $('#trUp').onclick=()=>transposeAll(1);$('#trDown').onclick=()=>transposeAll(-1);
   $$('[data-export]').forEach(b=>b.onclick=()=>{$('#exportMenu').open=false;EXPORTS[b.dataset.export]()});
   $('#failSave').onclick=()=>saveHum(S.failTitle||'humming');$('#failAgain').onclick=startRec;$('#failHome').onclick=()=>show('home');
@@ -1411,9 +1742,9 @@ function init(){
 }
 document.readyState==='loading'?document.addEventListener('DOMContentLoaded',init):init();
 // the Android back button: close what is open, go back a screen; false means leave the app
-window.TCBack=()=>{const d=document.querySelector('dialog[open]');if(d){d.close();return true}if(S.rec){cancelRec();return true}if(S.view==='home')return false;stopPlay();fmStop();S.check=null;show('home');return true};
+window.TCBack=()=>{const d=document.querySelector('dialog[open]');if(d){d.close();return true}if(S.rec){cancelRec();return true}if(SING){singStop('');return true}if(S.view==='home')return false;stopPlay();fmStop();S.check=null;show('home');return true};
 // for tests
-window.TCAPP={S,filesOpen,TAP,tapUse,checkDone,analysePart,singPhrase,analyseRetake,SET,listenWords,onWords,analyse,openResult,render,select,edit,OPS,setMetre,setTempo,EXPORTS};
+window.TCAPP={S,filesOpen,TAP,tapUse,checkDone,analysePart,singPhrase,analyseRetake,SET,listenWords,onWords,analyse,openResult,render,select,edit,OPS,setMetre,setTempo,setFine,barShift,retime,changed,backupMake,restoreOpen,restoreGo,singNote,recTrim,EXPORTS};
 })();
 </script>
 </body>
