@@ -196,6 +196,9 @@ dialog li{margin:.4em 0}
 @media print{.viewrow,.roll{display:none!important}.paperwrap{display:block!important}}
 .roll .rn.tc-sel{touch-action:none;cursor:grab}.roll .rn.tc-sel::after{content:"";position:absolute;right:0;top:0;bottom:0;width:7px;background:#fff8;border-left:1px solid #0004}
 .roll .rn.drag{opacity:.8;z-index:3}
+#paper .tc-ref{fill:#1f9d55;stroke:#1f9d55}.roll .rn.tc-ref{background:#1f9d55;border-color:#12693a}
+#paper .tc-ref.tc-sel{fill:#d1495b;stroke:#d1495b}.roll .rn.tc-ref.tc-sel{background:#d1495b;border-color:#8f2333;box-shadow:inset 0 0 0 2px #1f9d55}
+#refNote.on{background:#1f9d55;color:#fff}
 </style>
 </head>
 <body>
@@ -285,7 +288,7 @@ dialog li{margin:.4em 0}
   <div id="editBar" class="editbar" hidden>
     <span id="selName" class="selname"></span>
     <button data-op="down" aria-label="Down a semitone">♭ −</button><button data-op="up" aria-label="Up a semitone">♯ +</button>
-    <button id="singNote" aria-label="Sing the pitch this note should have">sing it</button>
+    <button id="singNote" aria-label="Sing the pitch this note should have">sing it</button><button id="refNote" aria-label="Use this note as the reference note">reference</button>
     <i class="brk"></i>
     <button data-op="odown" aria-label="Down an octave">8vb</button><button data-op="oup" aria-label="Up an octave">8va</button>
     <button data-op="shorter" aria-label="Shorter">shorter</button><button data-op="longer" aria-label="Longer">longer</button>
@@ -356,7 +359,7 @@ dialog li{margin:.4em 0}
     <li>Tap ■ Stop. First check <i>Rhythm</i>: choose the time (3/4, 4/4, 6/8), then tap the first strong note of the tune and press <i>beat 1</i> so the bar lines fall in the right place.</li>
     <li>Not used to written music? Above the tune choose <i>Show as: bars</i>. Each note is a bar: higher up is a higher note, a longer bar is a longer note, and the upright lines are the beats. Tap a bar to change it, just as with a written note. Once a bar is chosen you can drag it (sideways to move it in time, up or down to change the note) and drag its right-hand end to make it longer or shorter; the other notes stay where they are. <i>copy</i> remembers the chosen note and <i>paste</i> puts a copy straight after the chosen one. (In written music an arch joining two notes means one long note drawn in two pieces.)</li>
     <li>Wrong number of notes (repeated notes run together, or slides written as notes)? Under <i>Rhythm</i> press <i>Tap the notes</i>: your recording plays and you tap once for every note. Your taps say how many notes there are and where they start; your humming still says how high each one is.</li>
-    <li>If a note is wrong, tap it and nudge it up or down, or press <i>sing it</i> and sing the pitch it should have. <i>split</i> makes one note into two (a repeated note that ran together); <i>join</i> adds a note to the one before it.</li>
+    <li>If a note is wrong, tap it and nudge it up or down, or press <i>sing it</i> and sing the pitch it should have. To pitch a note against one you trust: tap the trusted note and press <i>reference</i> (it turns green), then tap the note to fix and press <i>sing it</i>. The reference note is played, and then you sing the note you want. Press <i>reference</i> on the green note again to drop it. <i>split</i> makes one note into two (a repeated note that ran together); <i>join</i> adds a note to the one before it.</li>
     <li>Sing the whole song once. Then, under <i>Phrases</i>, sing any phrase again, as many times as you like, in any key: Tunecatcher lines the takes up and keeps what most of them agree on.</li>
     <li>A long song can be built in parts: sing the first part, then <i>Add the next part</i> and sing on from there. Each part joins the end of the song.</li>
     <li>If the beat comes out wrong, use <i>Tap the beat</i>: your recording plays and you tap along. The bars and note lengths then follow your taps.</li>
@@ -1204,7 +1207,7 @@ const saveSet=()=>store.set('tc.settings',SET);
 let AC=null;const ac=()=>{if(!AC){const C=window.AudioContext||window.webkitAudioContext;AC=new C()}if(AC.state==='suspended')AC.resume();return AC};
 
 /* ---------- recordings kept on the device (IndexedDB), so they can be played, tapped to and shared later ---------- */
-const BUILD='0.11 · 2026-11-29 00:01 198964b';
+const BUILD='0.12 · 2026-11-29 06:07 ea7b29d';
 let DB=null;// version 2 (28 Nov 2026) adds an index by date; recordings kept by version 1 stay as they are
 const idb=()=>DB||(DB=new Promise((res,rej)=>{const q=indexedDB.open('tunecatcher',2);
   q.onupgradeneeded=()=>{const db=q.result,st=db.objectStoreNames.contains('rec')?q.transaction.objectStore('rec'):db.createObjectStore('rec',{keyPath:'id',autoIncrement:true});
@@ -1519,7 +1522,7 @@ function render(){
     // abcjs draws no tablature when it wraps lines itself; the ABC already breaks every four bars
     ...(tabOn?{tablature:[{instrument:'guitar',label:'',tuning:['E,,','A,,','D,','G,','B,','E'],capo:0}]}:{wrap:{minSpacing:1.6,maxSpacing:2.6,preferredMeasuresPerLine:4}})})[0];   // touches are read by noteNear(), not by abcjs
   s.ev.forEach((n,i)=>{if(n.un)for(const a of elsFor(i))(a.elemset||[]).forEach(e=>e.classList&&e.classList.add('tc-unsure'))});
-  if(S.sel>=0){mark(S.sel);showSel()}
+  if(S.sel>=0){mark(S.sel);showSel()}else markRef();
   renderRoll();renderPhrases();renderTab();
   $('#meta').textContent=`${s.K.name} · ${s.metre} · ${Math.round(TC.pulseOf(s))} bpm · ${s.ev.length} notes`+(s.offsetCents?` · sung ${s.offsetCents>0?'+':''}${s.offsetCents} cents from A440`:'');
   $('#editBar').hidden=S.sel<0;
@@ -1537,7 +1540,7 @@ function renderRoll(){const on=SET.view==='roll',box=$('#roll');box.hidden=!on;$
   let keys='<div style="height:14px"></div>',g='';
   for(let k=hi;k>=lo;k--){const y=14+(hi-k)*RH,black=[1,3,6,8,10].includes(((k%12)+12)%12);keys+=`<div style="height:${RH}px;line-height:${RH}px">${spelt(k)}</div>`;g+=`<div class="rrow${black?' dark':''}" style="top:${y}px;height:${RH}px"></div>`}
   for(let p=0;p<=end;p+=M.beat){const bar=p%M.len===0;g+=`<div class="rline${bar?' bar':''}" style="left:${p*RU}px"></div>`;if(bar&&p<end)g+=`<div class="rbarno" style="left:${p*RU}px">${p/M.len+1}</div>`}
-  ev.forEach((n,i)=>{const w=Math.max(8,(n.e-n.s)*RU-2);g+=`<div class="rn${n.un?' tc-unsure':''}${i===S.sel?' tc-sel':''}" data-i="${i}" style="left:${n.s*RU+1}px;top:${14+(hi-n.k)*RH+2}px;width:${w}px;height:${RH-4}px">${w>=26?spelt(n.k):''}</div>`});
+  ev.forEach((n,i)=>{const w=Math.max(8,(n.e-n.s)*RU-2);g+=`<div class="rn${n.un?' tc-unsure':''}${i===S.sel?' tc-sel':''}${n.ref?' tc-ref':''}" data-i="${i}" style="left:${n.s*RU+1}px;top:${14+(hi-n.k)*RH+2}px;width:${w}px;height:${RH-4}px">${w>=26?spelt(n.k):''}</div>`});
   const left=box.scrollLeft;box.innerHTML=`<div class="rkeys" style="height:${H}px">${keys}</div><div class="rgrid" style="width:${end*RU+12}px;height:${H}px">${g}</div>`;box.scrollLeft=left}
 const rollEl=i=>$('#roll .rn[data-i="'+i+'"]');
 // a touch on the grid: the bar under it, or the nearest bar within reach of a thumb
@@ -1559,7 +1562,13 @@ function rollUp(){if(!DRAG.on)return;const d=DRAG;d.on=false;d.el.classList.remo
     if(d.size)n.e+=d.dx;else{n.s+=d.dx;n.e+=d.dx;n.k+=d.dk;if(n.t!=null)n.t=+(n.t+d.dx*60/s.bpm/4).toFixed(3);if(nx&&n.e>nx.s)n.e=nx.s;if(p&&p.e>n.s)p.e=n.s}
     if(i===0&&s.pickup!=null){const L=TC.METRES[s.metre].len;s.pickup=ev[0].s%L?L-ev[0].s%L:0}})}
 function elsFor(i){const out=[];for(const m of S.map)if(m[2]===i){const e=S.visual&&S.visual.getElementFromChar(m[0]);if(e&&e.abselem)out.push(e.abselem)}return out}
-function mark(i){$$('#paper .tc-sel,#roll .tc-sel').forEach(e=>e.classList.remove('tc-sel'));{const r=rollEl(i);if(r)r.classList.add('tc-sel')}for(const a of elsFor(i))(a.elemset||[]).forEach(e=>e.classList&&e.classList.add('tc-sel'))}
+// The reference note (one to a song, kept on the note itself as n.ref so that edits and Undo carry it): drawn green.
+// "sing it" on another note plays the reference first, so the singer pitches the new note against a note just heard.
+const refIdx=()=>S.cur&&S.cur.song?S.cur.song.ev.findIndex(n=>n.ref):-1;
+function markRef(){$$('#paper .tc-ref,#roll .tc-ref').forEach(e=>e.classList.remove('tc-ref'));const i=refIdx();if(i>=0){const r=rollEl(i);if(r)r.classList.add('tc-ref');for(const a of elsFor(i))(a.elemset||[]).forEach(e=>e.classList&&e.classList.add('tc-ref'))}
+  $('#refNote').classList.toggle('on',i>=0&&i===S.sel)}
+function refToggle(){if(S.sel<0)return;const ev=S.cur.song.ev,n=ev[S.sel],was=!!n.ref;for(const q of ev)delete q.ref;if(!was){n.ref=true;beep(n.k,.5);toast(spelt(n.k)+' is the reference note. Tap another note and press “sing it”: you will hear '+spelt(n.k)+' first.',4500)}else toast('No reference note now.',2000);saveCur();markRef()}
+function mark(i){$$('#paper .tc-sel,#roll .tc-sel').forEach(e=>e.classList.remove('tc-sel'));markRef();{const r=rollEl(i);if(r)r.classList.add('tc-sel')}for(const a of elsFor(i))(a.elemset||[]).forEach(e=>e.classList&&e.classList.add('tc-sel'))}
 function select(i){S.sel=i;$('#editBar').hidden=i<0;mark(i);if(i>=0){const n=S.cur.song.ev[i];$('#selName').textContent=spelt(n.k);beep(n.k,0.35);showSel()}}
 // A touch on the music chooses the nearest note on that line of music, within reach of a thumb (REACH px to either side;
 // anywhere from the top of the line to its bottom, tab and words included). abcjs's own click wants the note head itself,
@@ -1823,11 +1832,12 @@ async function singNote(){
   if(S.sel<0)return;const i=S.sel,s=S.cur.song,ctx=ac();stopPlay();
   let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}catch(e){toast('The microphone is not available.');return}
   if(S.sel!==i||S.view!=='result'){stream.getTracks().forEach(t=>t.stop());return}
-  const sx=60/s.bpm/4,from=Math.max(0,i-3),t0=ctx.currentTime+0.1;let end=t0;
-  for(let j=from;j<i;j++){const n=s.ev[j],a=t0+(n.s-s.ev[from].s)*sx,d=Math.min(1.2,(n.e-n.s)*sx);voice(ctx,n.k,a,d,n.vel,ctx.destination);end=Math.max(end,a+d)}
+  const sx=60/s.bpm/4,ref=refIdx(),useRef=ref>=0&&ref!==i,t0=ctx.currentTime+0.1;let from=Math.max(0,i-3),end=t0;
+  if(useRef){voice(ctx,s.ev[ref].k,t0,1.1,90,ctx.destination);end=t0+1.1;from=i-1}   // the reference note alone, held
+  else for(let j=from;j<i;j++){const n=s.ev[j],a=t0+(n.s-s.ev[from].s)*sx,d=Math.min(1.2,(n.e-n.s)*sx);voice(ctx,n.k,a,d,n.vel,ctx.destination);end=Math.max(end,a+d)}
   const src=ctx.createMediaStreamSource(stream),an=ctx.createAnalyser();an.fftSize=4096;src.connect(an);
   const g=SING={stream,src,i,listenAt:end+0.25,until:end+8.25,recent:[],raf:0};
-  $('#singNote').classList.add('listening');$('#singMsg').hidden=false;$('#singMsg').textContent=from<i?'Listen, then sing the next note and hold it…':'Sing the note and hold it…';
+  $('#singNote').classList.add('listening');$('#singMsg').hidden=false;$('#singMsg').textContent=useRef?'That was the reference note, '+spelt(s.ev[ref].k)+'. Now sing the note you want and hold it…':from<i?'Listen, then sing the next note and hold it…':'Sing the note and hold it…';
   const loop=()=>{if(SING!==g)return;const now=ctx.currentTime;
     if(S.sel!==i||S.view!=='result'){singStop('');return}
     if(now>g.until){singStop('No steady note was heard. Try again, holding the note a little longer.');return}
@@ -1861,7 +1871,7 @@ function init(){
   $('#play').onclick=()=>playTune();$('#playRec').onclick=playRec;
   $$('[data-op]').forEach(b=>b.onclick=()=>{if(S.sel<0)return;edit(s=>{const n=s.ev[S.sel];if(n)delete n.un;OPS[b.dataset.op](s)})});
   $('#done').onclick=()=>select(-1);
-  $('#undo').onclick=undo;
+  $('#undo').onclick=undo;$('#refNote').onclick=refToggle;
   {const r=$('#roll');r.addEventListener('pointerdown',rollDown);r.addEventListener('pointermove',rollMove);r.addEventListener('pointerup',rollUp);r.addEventListener('pointercancel',rollUp)}
   $('#roll').addEventListener('click',e=>{if(DRAG.skip&&Date.now()-DRAG.skip<400)return;const i=rollNear(e.clientX,e.clientY);if(i!==S.sel||i>=0)select(i)});
   $$('#viewSeg button').forEach(b=>b.onclick=()=>{SET.view=b.dataset.as;saveSet();render()});
@@ -1908,7 +1918,7 @@ document.readyState==='loading'?document.addEventListener('DOMContentLoaded',ini
 // the Android back button: close what is open, go back a screen; false means leave the app
 window.TCBack=()=>{const d=document.querySelector('dialog[open]');if(d){d.close();return true}if(S.rec){cancelRec();return true}if(SING){singStop('');return true}if(S.view==='home')return false;stopPlay();fmStop();S.check=null;show('home');return true};
 // for tests
-window.TCAPP={S,filesOpen,TAP,tapUse,checkDone,analysePart,singPhrase,analyseRetake,SET,listenWords,onWords,analyse,openResult,render,select,edit,OPS,setMetre,setTempo,setFine,barShift,retime,changed,backupMake,restoreOpen,restoreGo,singNote,recTrim,tapOpen,tapStart,tapHit,noteTapUse,noteTapBack,undo,noteNear,rollNear,EXPORTS};
+window.TCAPP={S,filesOpen,TAP,tapUse,checkDone,analysePart,singPhrase,analyseRetake,SET,listenWords,onWords,analyse,openResult,render,select,edit,OPS,setMetre,setTempo,setFine,barShift,retime,changed,backupMake,restoreOpen,restoreGo,singNote,recTrim,tapOpen,tapStart,tapHit,noteTapUse,noteTapBack,undo,noteNear,rollNear,refToggle,EXPORTS};
 })();
 </script>
 </body>
