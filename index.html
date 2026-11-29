@@ -194,6 +194,8 @@ dialog li{margin:.4em 0}
 .roll .rn{position:absolute;box-sizing:border-box;border-radius:5px;background:#2b3a55;border:1px solid #16203a;color:#fff;font-size:10px;line-height:1;padding:3px 0 0 3px;overflow:hidden;white-space:nowrap}
 .roll .rn.tc-unsure{background:#d07a00;border-color:#8a5200}.roll .rn.tc-sel{background:#d1495b;border-color:#8f2333}.roll .rn.tc-play{background:#2a7de1;border-color:#184f95}
 @media print{.viewrow,.roll{display:none!important}.paperwrap{display:block!important}}
+.roll .rn.tc-sel{touch-action:none;cursor:grab}.roll .rn.tc-sel::after{content:"";position:absolute;right:0;top:0;bottom:0;width:7px;background:#fff8;border-left:1px solid #0004}
+.roll .rn.drag{opacity:.8;z-index:3}
 </style>
 </head>
 <body>
@@ -291,7 +293,7 @@ dialog li{margin:.4em 0}
     <button data-op="split" aria-label="Make this note into two notes of the same pitch">split</button><button data-op="join" aria-label="Join this note to the note before it">join</button>
     <button data-op="beat1" aria-label="This note is beat one of a bar">beat 1</button><button data-op="pb" aria-label="A phrase starts or stops starting here">phrase</button>
     <i class="brk"></i>
-    <button data-op="del" aria-label="Delete note">delete</button><button id="done" class="ghost" aria-label="Done">✓ done</button>
+    <button data-op="copy" aria-label="Copy this note">copy</button><button data-op="paste" aria-label="Paste the copied note after this one">paste</button><button data-op="del" aria-label="Delete note">delete</button><button id="done" class="ghost" aria-label="Done">✓ done</button>
     <p id="singMsg" class="singmsg" hidden></p>
   </div>
   <div class="row play"><button id="play" class="primary">▶ Play</button><button id="playRec" class="secondary">▶ My humming</button><button id="undo" class="ghost" disabled>↶ Undo</button></div>
@@ -352,7 +354,7 @@ dialog li{margin:.4em 0}
     <li>Leave a small gap between repeated notes, so they come out as two.</li>
     <li>Keep a steady beat. Tunecatcher works out the tempo, the time and the key.</li>
     <li>Tap ■ Stop. First check <i>Rhythm</i>: choose the time (3/4, 4/4, 6/8), then tap the first strong note of the tune and press <i>beat 1</i> so the bar lines fall in the right place.</li>
-    <li>Not used to written music? Above the tune choose <i>Show as: bars</i>. Each note is a bar: higher up is a higher note, a longer bar is a longer note, and the upright lines are the beats. Tap a bar to change it, just as with a written note. (In written music an arch joining two notes means one long note drawn in two pieces.)</li>
+    <li>Not used to written music? Above the tune choose <i>Show as: bars</i>. Each note is a bar: higher up is a higher note, a longer bar is a longer note, and the upright lines are the beats. Tap a bar to change it, just as with a written note. Once a bar is chosen you can drag it (sideways to move it in time, up or down to change the note) and drag its right-hand end to make it longer or shorter; the other notes stay where they are. <i>copy</i> remembers the chosen note and <i>paste</i> puts a copy straight after the chosen one. (In written music an arch joining two notes means one long note drawn in two pieces.)</li>
     <li>Wrong number of notes (repeated notes run together, or slides written as notes)? Under <i>Rhythm</i> press <i>Tap the notes</i>: your recording plays and you tap once for every note. Your taps say how many notes there are and where they start; your humming still says how high each one is.</li>
     <li>If a note is wrong, tap it and nudge it up or down, or press <i>sing it</i> and sing the pitch it should have. <i>split</i> makes one note into two (a repeated note that ran together); <i>join</i> adds a note to the one before it.</li>
     <li>Sing the whole song once. Then, under <i>Phrases</i>, sing any phrase again, as many times as you like, in any key: Tunecatcher lines the takes up and keeps what most of them agree on.</li>
@@ -1202,7 +1204,7 @@ const saveSet=()=>store.set('tc.settings',SET);
 let AC=null;const ac=()=>{if(!AC){const C=window.AudioContext||window.webkitAudioContext;AC=new C()}if(AC.state==='suspended')AC.resume();return AC};
 
 /* ---------- recordings kept on the device (IndexedDB), so they can be played, tapped to and shared later ---------- */
-const BUILD='0.10 · 2026-11-28 23:37 31704c2';
+const BUILD='0.11 · 2026-11-29 00:01 198964b';
 let DB=null;// version 2 (28 Nov 2026) adds an index by date; recordings kept by version 1 stay as they are
 const idb=()=>DB||(DB=new Promise((res,rej)=>{const q=indexedDB.open('tunecatcher',2);
   q.onupgradeneeded=()=>{const db=q.result,st=db.objectStoreNames.contains('rec')?q.transaction.objectStore('rec'):db.createObjectStore('rec',{keyPath:'id',autoIncrement:true});
@@ -1540,6 +1542,22 @@ function renderRoll(){const on=SET.view==='roll',box=$('#roll');box.hidden=!on;$
 const rollEl=i=>$('#roll .rn[data-i="'+i+'"]');
 // a touch on the grid: the bar under it, or the nearest bar within reach of a thumb
 function rollNear(x,y){let best=-1,bd=REACH+1;$$('#roll .rn').forEach(e=>{const r=e.getBoundingClientRect(),dx=x<r.left?r.left-x:x>r.right?x-r.right:0,dy=y<r.top?r.top-y:y>r.bottom?y-r.bottom:0,d=Math.hypot(dx,dy);if(d<bd){bd=d;best=+e.dataset.i}});return best}
+// Dragging in the bars view. Only the chosen bar can be dragged (so a swipe still scrolls the grid): by its body to move
+// it in time (to the grid) and in pitch, by its right-hand end to change its length. Other notes stay where they are: the
+// bar cannot pass its neighbours, and a neighbour it runs into is cut short.
+const DRAG={};
+function rollDown(e){const el=e.target.closest&&e.target.closest('.rn.tc-sel');if(!el||S.sel<0)return;const r=el.getBoundingClientRect(),s=S.cur.song,n=s.ev[S.sel];
+  Object.assign(DRAG,{on:true,el,x:e.clientX,y:e.clientY,size:e.clientX>r.right-Math.min(16,r.width/2),step:TC.gridStep(60/s.bpm,fineOf(s)),dx:0,dk:0,left:parseFloat(el.style.left),top:parseFloat(el.style.top),w:parseFloat(el.style.width),len:n.e-n.s,moved:false});
+  try{el.setPointerCapture(e.pointerId)}catch(_){}el.classList.add('drag');e.preventDefault()}
+function rollMove(e){if(!DRAG.on)return;const d=DRAG,ev=S.cur.song.ev,i=S.sel,n=ev[i],p=ev[i-1],nx=ev[i+1];let dx=Math.round((e.clientX-d.x)/RU/d.step)*d.step,dk=d.size?0:-Math.round((e.clientY-d.y)/RH);
+  if(d.size)dx=Math.max(d.step-d.len,Math.min(dx,nx?nx.s-n.e:1e9));else dx=Math.max((p?p.s+d.step:0)-n.s,Math.min(dx,nx?nx.s-d.step-n.s:1e9));
+  if(dx!==d.dx||dk!==d.dk){d.dx=dx;d.dk=dk;d.moved=d.moved||dx!==0||dk!==0;if(d.size)d.el.style.width=Math.max(8,(d.len+dx)*RU-2)+'px';else{d.el.style.left=d.left+dx*RU+'px';d.el.style.top=d.top-dk*RH+'px'}if(dk)beep(n.k+dk,.12)}
+  e.preventDefault()}
+function rollUp(){if(!DRAG.on)return;const d=DRAG;d.on=false;d.el.classList.remove('drag');if(!d.moved||(!d.dx&&!d.dk)){if(d.moved)render();return}
+  DRAG.skip=Date.now();
+  edit(s=>{const ev=s.ev,i=S.sel,n=ev[i],p=ev[i-1],nx=ev[i+1];delete n.un;
+    if(d.size)n.e+=d.dx;else{n.s+=d.dx;n.e+=d.dx;n.k+=d.dk;if(n.t!=null)n.t=+(n.t+d.dx*60/s.bpm/4).toFixed(3);if(nx&&n.e>nx.s)n.e=nx.s;if(p&&p.e>n.s)p.e=n.s}
+    if(i===0&&s.pickup!=null){const L=TC.METRES[s.metre].len;s.pickup=ev[0].s%L?L-ev[0].s%L:0}})}
 function elsFor(i){const out=[];for(const m of S.map)if(m[2]===i){const e=S.visual&&S.visual.getElementFromChar(m[0]);if(e&&e.abselem)out.push(e.abselem)}return out}
 function mark(i){$$('#paper .tc-sel,#roll .tc-sel').forEach(e=>e.classList.remove('tc-sel'));{const r=rollEl(i);if(r)r.classList.add('tc-sel')}for(const a of elsFor(i))(a.elemset||[]).forEach(e=>e.classList&&e.classList.add('tc-sel'))}
 function select(i){S.sel=i;$('#editBar').hidden=i<0;mark(i);if(i>=0){const n=S.cur.song.ev[i];$('#selName').textContent=spelt(n.k);beep(n.k,0.35);showSel()}}
@@ -1579,6 +1597,10 @@ const OPS={
   odown:s=>{s.ev[S.sel].k-=12;beep(s.ev[S.sel].k,.3)},
   longer:s=>{const n=s.ev[S.sel];n.e++;shiftFrom(s.ev,S.sel,1)},
   shorter:s=>{const n=s.ev[S.sel];if(n.e-n.s<=1)return;n.e--;shiftFrom(s.ev,S.sel,-1)},
+  // copy remembers the chosen note; paste puts a copy straight after the chosen note (later notes move on only if there is no room)
+  copy:s=>{const n=s.ev[S.sel];S.clip={k:n.k,len:n.e-n.s};toast('Copied '+spelt(n.k)+'. Choose a note and press paste to put it after that one.',2600)},
+  paste:s=>{if(!S.clip){toast('Nothing copied yet: choose a note and press copy first.');return}const i=S.sel,n=s.ev[i],nx=s.ev[i+1],b={k:S.clip.k,vel:90,s:n.e,e:n.e+S.clip.len};
+    if(nx&&nx.s<b.e)shiftFrom(s.ev,i,b.e-nx.s);s.ev.splice(i+1,0,b);S.sel=i+1;relyric();beep(b.k,.2)},
   del:s=>{const n=s.ev[S.sel],d=n.e-n.s,nx=s.ev[S.sel+1];if(n.pb&&nx&&!nx.pb)nx.pb=true;s.ev.splice(S.sel,1);for(let j=S.sel;j<s.ev.length;j++){s.ev[j].s-=d;s.ev[j].e-=d}S.sel=Math.min(S.sel,s.ev.length-1)},
   // one note into two of the same pitch (a repeated note that ran together); nothing after it moves
   split:s=>{if(!TC.splitNote(s,S.sel)){toast('Too short to split: make it longer first.');return}relyric();beep(s.ev[S.sel].k,.12);setTimeout(()=>beep(s.ev[S.sel]?s.ev[S.sel].k:60,.12),170)},
@@ -1840,7 +1862,8 @@ function init(){
   $$('[data-op]').forEach(b=>b.onclick=()=>{if(S.sel<0)return;edit(s=>{const n=s.ev[S.sel];if(n)delete n.un;OPS[b.dataset.op](s)})});
   $('#done').onclick=()=>select(-1);
   $('#undo').onclick=undo;
-  $('#roll').addEventListener('click',e=>{const i=rollNear(e.clientX,e.clientY);if(i!==S.sel||i>=0)select(i)});
+  {const r=$('#roll');r.addEventListener('pointerdown',rollDown);r.addEventListener('pointermove',rollMove);r.addEventListener('pointerup',rollUp);r.addEventListener('pointercancel',rollUp)}
+  $('#roll').addEventListener('click',e=>{if(DRAG.skip&&Date.now()-DRAG.skip<400)return;const i=rollNear(e.clientX,e.clientY);if(i!==S.sel||i>=0)select(i)});
   $$('#viewSeg button').forEach(b=>b.onclick=()=>{SET.view=b.dataset.as;saveSet();render()});
   $('#paper').addEventListener('click',e=>{if(!S.cur||!S.cur.song)return;const i=noteNear(e.clientX,e.clientY);if(i!==S.sel||i>=0)select(i)});
   $('#keySel').onchange=e=>setKey(e.target.value);
