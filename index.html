@@ -199,6 +199,14 @@ dialog li{margin:.4em 0}
 #paper .tc-ref{fill:#1f9d55;stroke:#1f9d55}.roll .rn.tc-ref{background:#1f9d55;border-color:#12693a}
 #paper .tc-ref.tc-sel{fill:#d1495b;stroke:#d1495b}.roll .rn.tc-ref.tc-sel{background:#d1495b;border-color:#8f2333;box-shadow:inset 0 0 0 2px #1f9d55}
 #refNote.on{background:#1f9d55;color:#fff}
+/* chords */
+.chordsheet{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;background:var(--paper);color:#111;border-radius:10px;padding:10px;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+.chordsheet .cbar{display:flex;gap:4px;border-left:3px solid #8d8577;padding-left:5px;min-height:56px;position:relative}
+.chordsheet .cbar small{position:absolute;top:-2px;left:6px;font-size:9px;color:#8d8577}
+.chordsheet button{flex:1;min-width:0;min-height:44px;margin-top:10px;padding:0 2px;border-radius:8px;border:1px solid #cfc7b6;background:#fff;color:#111;font-size:19px;font-weight:600}
+.chordsheet button.same{color:#b5ad9c;font-weight:400}.chordsheet button.own{border-color:#1f9d55;box-shadow:inset 0 0 0 1px #1f9d55}.chordsheet button.tc-play{background:#2a7de1;color:#fff}
+.roll .rchord{position:absolute;top:0;font-size:11px;font-weight:700;color:#2b3a55;padding-left:16px}
+@media print{.chordsheet{display:none!important}}
 </style>
 </head>
 <body>
@@ -283,6 +291,8 @@ dialog li{margin:.4em 0}
   <input id="title" class="title" aria-label="Title" placeholder="Title">
   <p id="meta" class="meta"></p>
   <div class="tempo viewrow"><span>Show as</span><div class="seg" id="viewSeg"><button data-as="stave">music</button><button data-as="roll">bars</button></div></div>
+  <div class="tempo viewrow"><span>Chords</span><div class="seg" id="chordSeg"><button data-ch="off">off</button><button data-ch="with">with the tune</button><button data-ch="only">on their own</button></div></div>
+  <div id="chordSheet" class="chordsheet" hidden></div>
   <div class="paperwrap"><h2 id="printTitle" class="printonly"></h2><div id="paper"></div></div>
   <div id="roll" class="roll" hidden></div>
   <div id="editBar" class="editbar" hidden>
@@ -357,6 +367,7 @@ dialog li{margin:.4em 0}
     <li>Leave a small gap between repeated notes, so they come out as two.</li>
     <li>Keep a steady beat. Tunecatcher works out the tempo, the time and the key.</li>
     <li>Tap ■ Stop. First check <i>Rhythm</i>: choose the time (3/4, 4/4, 6/8), then tap the first strong note of the tune and press <i>beat 1</i> so the bar lines fall in the right place.</li>
+    <li><i>Chords</i>: the app works out plain chords to go with your tune (from the key, and the notes in each bar or half bar) and writes them over it; Play strums them under the tune. <i>on their own</i> hides the tune and shows only the chords, bar by bar: tap a chord to change it for the next one that belongs to the key. Chords forgive a note sung a little out; they do need the bar lines in the right place (<i>beat 1</i>, or <i>Tap the beat</i>).</li>
     <li>Not used to written music? Above the tune choose <i>Show as: bars</i>. Each note is a bar: higher up is a higher note, a longer bar is a longer note, and the upright lines are the beats. Tap a bar to change it, just as with a written note. Once a bar is chosen you can drag it (sideways to move it in time, up or down to change the note) and drag its right-hand end to make it longer or shorter; the other notes stay where they are. <i>copy</i> remembers the chosen note and <i>paste</i> puts a copy straight after the chosen one. (In written music an arch joining two notes means one long note drawn in two pieces.)</li>
     <li>Wrong number of notes (repeated notes run together, or slides written as notes)? Under <i>Rhythm</i> press <i>Tap the notes</i>: your recording plays and you tap once for every note. Your taps say how many notes there are and where they start; your humming still says how high each one is.</li>
     <li>If a note is wrong, tap it and nudge it up or down, or press <i>sing it</i> and sing the pitch it should have. To pitch a note against one you trust: tap the trusted note and press <i>reference</i> (it turns green), then tap the note to fix and press <i>sing it</i>. The reference note is played, and then you sing the note you want. Press <i>reference</i> on the green note again to drop it. <i>split</i> makes one note into two (a repeated note that ran together); <i>join</i> adds a note to the one before it.</li>
@@ -749,11 +760,13 @@ function toABC(song,opt){
   let body='';const map=[];   // map[i] = [charStart,charEnd,eventIndex] for each written note piece
   const B=bars(ev,metre,pickup);const words=ev.some(n=>n.ly!=null);let wl='';
   const tok=(n,first)=>{if(!first||n.mel)return '_';if(n.ly==null)return '*';return n.ly.replace(/\s+/g,'~').replace(/[-_*|]/g,'')+(n.syl==='begin'||n.syl==='middle'?'-':'')};
+  const cq=(opt.chordAt||[]).slice();   // chord names to write over the music: [{p: place in sixteenths, name}], in order
   B.forEach((bar,bi)=>{const acc={};
     for(const it of bar.items){
       const pieces=spanPieces(it.s,it.e,M);let t=it.s;
       pieces.forEach((p,pi)=>{
         const pos=t%M.len;if(pos%M.beat===0&&pos!==0&&body.length&&body[body.length-1]!==' ')body+=' ';
+        {let ch='';while(cq.length&&cq[0].p<=t)ch=cq.shift().name;if(ch)body+='"'+ch+'"'}
         if(it.rest){body+='z'+(p===1?'':p)}
         else{const start=head.length+body.length;const [st,al,oc]=spell(it.k,K.fifths);const id=st+oc;const have=id in acc?acc[id]:(ka[st]||0);let a='';
           if(al!==have){a=al===1?'^':al===-1?'_':'=';acc[id]=al}
@@ -766,6 +779,32 @@ function toABC(song,opt){
   });
   return {abc:head+body+'\n',map};
 }
+// ---------- chords for a hummed tune ----------
+// One chord to a span (chordSpan: a bar, or half a bar in 4/4 and 6/8), chosen from the plain chords of the key so that the bar's notes belong to it: I IV V (and, less
+// readily, vi ii iii) in a major key; i iv V VI VII III in a minor one. A bar is scored by how long its notes are chord notes
+// (a note that starts on a beat counts half as much again); the bars are then settled together (a small Viterbi) so that
+// the chords do not flicker, V likes to go to I, and the tune ends, and by preference begins, on the home chord. Chords are
+// far more forgiving than single notes: one note sung a semitone out seldom changes which chord fits a bar.
+// song.chords = {bar number: chord name} holds the user's own choices, which stand.
+// Returns {span, choices, bars:[{bar, name, root, minor, pcs, own}]}: `bar` counts spans from 0 (span 0 may hold a lead-in).
+// how long one chord lasts, in sixteenths: half a bar in 4/4 and 6/8 (where tunes change chord in mid-bar), a bar otherwise
+const chordSpan=metre=>metre==='4/4'||metre==='6/8'?METRES[metre].len/2:METRES[metre].len;
+function chordChoices(K){const ton=((K.fifths*7+(K.mode==='minor'?9:0))%12+12)%12,nm=(pc,mi)=>{const [st,al]=(K.fifths<0?FLAT_SP:SHARP_SP)[pc];return st+(al===1?'#':al===-1?'b':'')+(mi?'m':'')};
+  const deg=K.mode==='minor'?[[0,1,0],[5,1,0],[7,0,0],[8,0,-0.2],[10,0,-0.25],[3,0,-0.3]]:[[0,0,0],[5,0,0],[7,0,0],[9,1,-0.15],[2,1,-0.25],[4,1,-0.4]];
+  return deg.map(([d,mi,prior],i)=>{const root=(ton+d)%12;return {name:nm(root,mi),root,minor:!!mi,pcs:[root,(root+(mi?3:4))%12,(root+7)%12],prior,home:i===0,dom:i===2}})}
+function chordsFor(song){const M=METRES[song.metre],L=chordSpan(song.metre),ev=song.ev;if(!ev.length)return {bars:[],choices:[],span:L};
+  const C=chordChoices(song.K),nb=Math.max(1,Math.ceil(ev[ev.length-1].e/L)),own=song.chords||{};
+  const em=[];for(let b=0;b<nb;b++){const a=b*L,z=a+L,row=C.map(()=>0);let any=false;
+    for(const n of ev){if(n.e<=a||n.s>=z)continue;any=true;const w=(Math.min(n.e,z)-Math.max(n.s,a))*(n.s>=a&&n.s%M.beat===0?1.5:1)/L,pc=((n.k%12)+12)%12;C.forEach((c,ci)=>{row[ci]+=c.pcs.includes(pc)?w:-0.6*w})}
+    C.forEach((c,ci)=>{row[ci]+=any?c.prior:0});em.push({row,any})}
+  const first=em.findIndex((e,b)=>e.any&&(b>0||ev[0].s===0));     // the first full bar
+  let cost=C.map((c,ci)=>em[0].row[ci]);const back=[];
+  for(let b=1;b<nb;b++){const nx=[],bk=[];C.forEach((c,ci)=>{let best=-Infinity,arg=0;C.forEach((p,pi)=>{const v=cost[pi]+(pi===ci?0.05:0)+(p.dom&&c.home?0.1:0);if(v>best){best=v;arg=pi}});
+      nx.push(best+em[b].row[ci]+(c.home&&(b===nb-1?0.3:b===first?0.15:0)));bk.push(arg)});cost=nx;back.push(bk)}
+  if(nb===1)cost=cost.map((v,ci)=>v+(C[ci].home?0.3:0));
+  let ci=0;for(let i=1;i<C.length;i++)if(cost[i]>cost[ci])ci=i;const pick=new Array(nb);for(let b=nb-1;b>=0;b--){pick[b]=ci;if(b>0)ci=back[b-1][ci]}
+  const all=chordChoices(song.K);
+  return {span:L,choices:C.map(c=>c.name),bars:pick.map((ci,b)=>{const o=own[b]&&all.find(c=>c.name===own[b]);const c=o||C[ci];return {bar:b,name:c.name,root:c.root,minor:c.minor,pcs:c.pcs,own:!!o}})}}
 function abcKey(K){const MAJ=['Cb','Gb','Db','Ab','Eb','Bb','F','C','G','D','A','E','B','F#','C#'];const MIN=['Abm','Ebm','Bbm','Fm','Cm','Gm','Dm','Am','Em','Bm','F#m','C#m','G#m','D#m','A#m'];
   return (K.mode==='minor'?MIN:MAJ)[K.fifths+7]}
 
@@ -1104,7 +1143,7 @@ function joinNote(song,i){const ev=song.ev,n=ev[i],p=ev[i-1];if(!n||!p)return fa
 const NAMES=['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
 const noteName=k=>NAMES[((k%12)+12)%12]+(Math.floor(k/12)-1);
 
-G.TC={SR,PARAMS,pulseOf,bpmFor,rebar,splitNote,joinNote,gridStep,quaverMisfit,compoundBpm,notesFromTaps,quantiseBeats,textTab,fretFor,removeTake,addPart,tuneMatch,TUNES,tuneScore,calibrate,useParams,DEFAULTS,ensurePhrases,phrasesOf,phrasesFromWords,consensus,addTake,place,quantiseGrid,syllabify,countSyllables,setLyrics,setLyricsInOrder,lyricsText,track,yinFrame,segment,tempo,quantise,guessMetre,key,keyFromFifths,spell,toABC,toMIDI,toMusicXML,transcribe,requantise,METRES,noteName,hz2m,median,W,FMIN,FMAX};
+G.TC={SR,PARAMS,pulseOf,bpmFor,rebar,splitNote,joinNote,gridStep,quaverMisfit,compoundBpm,notesFromTaps,chordsFor,chordChoices,quantiseBeats,textTab,fretFor,removeTake,addPart,tuneMatch,TUNES,tuneScore,calibrate,useParams,DEFAULTS,ensurePhrases,phrasesOf,phrasesFromWords,consensus,addTake,place,quantiseGrid,syllabify,countSyllables,setLyrics,setLyricsInOrder,lyricsText,track,yinFrame,segment,tempo,quantise,guessMetre,key,keyFromFifths,spell,toABC,toMIDI,toMusicXML,transcribe,requantise,METRES,noteName,hz2m,median,W,FMIN,FMAX};
 })(typeof window!=='undefined'?window:globalThis);
 
 // Tunecatcher: files. A backup is a plain ZIP so that it opens on any computer: the songs and settings as text
@@ -1207,7 +1246,7 @@ const saveSet=()=>store.set('tc.settings',SET);
 let AC=null;const ac=()=>{if(!AC){const C=window.AudioContext||window.webkitAudioContext;AC=new C()}if(AC.state==='suspended')AC.resume();return AC};
 
 /* ---------- recordings kept on the device (IndexedDB), so they can be played, tapped to and shared later ---------- */
-const BUILD='0.12 · 2026-11-29 06:07 ea7b29d';
+const BUILD='0.13 · 2026-12-06 21:06 dafcfff';
 let DB=null;// version 2 (28 Nov 2026) adds an index by date; recordings kept by version 1 stay as they are
 const idb=()=>DB||(DB=new Promise((res,rej)=>{const q=indexedDB.open('tunecatcher',2);
   q.onupgradeneeded=()=>{const db=q.result,st=db.objectStoreNames.contains('rec')?q.transaction.objectStore('rec'):db.createObjectStore('rec',{keyPath:'id',autoIncrement:true});
@@ -1517,13 +1556,14 @@ function syncControls(){const s=S.cur.song,six=TC.METRES[s.metre].beat===6;
 function render(){
   const s=S.cur.song,w=Math.min(900,$('#paper').clientWidth-16),tabOn=SET.tab==='guitar'&&!(SET.pos>0);
   // with the tab drawn, abcjs keeps the ABC's own line breaks: two bars to a line on a phone, so the notes are not crammed
-  const {abc,map}=TC.toABC(s,{title:'',perLine:tabOn&&w<480?2:4});S.map=map;S.abc=abc;
+  const CH=chordsNow(),chordAt=CH&&SET.chords==='with'?CH.bars.filter((c,i)=>i===0||c.name!==CH.bars[i-1].name).map(c=>({p:c.bar*CH.span,name:c.name})):null;
+  const {abc,map}=TC.toABC(s,{title:'',perLine:tabOn&&w<480?2:4,chordAt});S.map=map;S.abc=abc;
   S.visual=ABCJS.renderAbc('paper',abc,{responsive:'resize',add_classes:true,staffwidth:w,paddingleft:0,paddingright:0,paddingtop:6,
     // abcjs draws no tablature when it wraps lines itself; the ABC already breaks every four bars
     ...(tabOn?{tablature:[{instrument:'guitar',label:'',tuning:['E,,','A,,','D,','G,','B,','E'],capo:0}]}:{wrap:{minSpacing:1.6,maxSpacing:2.6,preferredMeasuresPerLine:4}})})[0];   // touches are read by noteNear(), not by abcjs
   s.ev.forEach((n,i)=>{if(n.un)for(const a of elsFor(i))(a.elemset||[]).forEach(e=>e.classList&&e.classList.add('tc-unsure'))});
   if(S.sel>=0){mark(S.sel);showSel()}else markRef();
-  renderRoll();renderPhrases();renderTab();
+  renderRoll();renderChords();renderPhrases();renderTab();
   $('#meta').textContent=`${s.K.name} · ${s.metre} · ${Math.round(TC.pulseOf(s))} bpm · ${s.ev.length} notes`+(s.offsetCents?` · sung ${s.offsetCents>0?'+':''}${s.offsetCents} cents from A440`:'');
   $('#editBar').hidden=S.sel<0;
   {const d=changed(S.cur);if(d)$('#meta').textContent+=` · you corrected ${d} note${d>1?'s':''}`}
@@ -1534,12 +1574,26 @@ function renderTab(){const on=SET.tab==='guitar';$('#tabBox').hidden=!on;if(!on)
 // The tune as bars on a grid, for people who do not read music: one row to a semitone, a sixteenth RU px wide, the beats as
 // upright lines. It shows the same song as the written music and is touched and edited the same way.
 const RU=10,RH=24;
+// Chords for the song as it stands (null when they are switched off). SET.chords: 'off', 'with' the tune, or 'only'.
+const chordsNow=()=>{if(SET.chords==null)SET.chords='with';return SET.chords==='off'||!S.cur||!S.cur.song.ev.length?null:TC.chordsFor(S.cur.song)};
+// The chords on their own: a box to a bar, four bars to a row; a chord that only repeats the one before is drawn faint.
+// A tap changes that chord for the next one that belongs to the key (and after the last, back to the app's own choice).
+function renderChords(){const only=SET.chords==='only',box=$('#chordSheet');$$('#chordSeg button').forEach(b=>b.classList.toggle('on',b.dataset.ch===(SET.chords||'with')));
+  box.hidden=!only;if(only){$('.paperwrap').hidden=true;$('#roll').hidden=true}$('#viewSeg').parentNode.hidden=only;if(!only)return;
+  const CH=chordsNow();if(!CH){box.innerHTML='';return}const per=TC.METRES[S.cur.song.metre].len/CH.span;let h='';
+  for(let b=0;b<CH.bars.length;b+=per){h+=`<div class="cbar"><small>${b/per+1}</small>`;for(let j=b;j<b+per&&j<CH.bars.length;j++){const c=CH.bars[j];h+=`<button data-b="${j}" class="${j>0&&CH.bars[j-1].name===c.name?'same':''}${c.own?' own':''}">${c.name.replace('#','♯').replace(/b(m?)$/,'♭$1')}</button>`}h+='</div>'}
+  box.innerHTML=h}
+function strum(ctx,c,t,dur,dest,vel){const base=48+c.root-(c.root>7?12:0),nodes=[];[0,c.minor?3:4,7,12].forEach((d,i)=>nodes.push(...voice(ctx,base+d,t+i*0.018,dur,vel||42,dest)));return nodes}
+function chordTap(b){const s=S.cur.song,CH=TC.chordsFor(s),auto=TC.chordsFor({...s,chords:{}}).bars[b].name,cur=CH.bars[b].name,list=CH.choices,i=list.indexOf(cur);
+  edit(q=>{q.chords={...(q.chords||{})};const nx=list[(i+1)%list.length];if(nx===auto)delete q.chords[b];else q.chords[b]=nx});
+  const c=TC.chordsFor(S.cur.song).bars[b];strum(ac(),c,ac().currentTime+0.02,0.9,ac().destination,60)}
 function renderRoll(){const on=SET.view==='roll',box=$('#roll');box.hidden=!on;$('.paperwrap').hidden=on;$$('#viewSeg button').forEach(b=>b.classList.toggle('on',(b.dataset.as==='roll')===on));if(!on)return;
   const s=S.cur.song,ev=s.ev;if(!ev.length){box.innerHTML='';return}
   const M=TC.METRES[s.metre],hi=Math.max(...ev.map(n=>n.k))+1,lo=Math.min(...ev.map(n=>n.k))-1,rows=hi-lo+1,end=Math.ceil(ev[ev.length-1].e/M.len)*M.len,H=rows*RH+14;
   let keys='<div style="height:14px"></div>',g='';
   for(let k=hi;k>=lo;k--){const y=14+(hi-k)*RH,black=[1,3,6,8,10].includes(((k%12)+12)%12);keys+=`<div style="height:${RH}px;line-height:${RH}px">${spelt(k)}</div>`;g+=`<div class="rrow${black?' dark':''}" style="top:${y}px;height:${RH}px"></div>`}
   for(let p=0;p<=end;p+=M.beat){const bar=p%M.len===0;g+=`<div class="rline${bar?' bar':''}" style="left:${p*RU}px"></div>`;if(bar&&p<end)g+=`<div class="rbarno" style="left:${p*RU}px">${p/M.len+1}</div>`}
+  {const CH=chordsNow();if(CH)CH.bars.forEach((c,i)=>{if(i===0||c.name!==CH.bars[i-1].name)g+=`<div class="rchord" style="left:${c.bar*CH.span*RU}px">${c.name}</div>`})}
   ev.forEach((n,i)=>{const w=Math.max(8,(n.e-n.s)*RU-2);g+=`<div class="rn${n.un?' tc-unsure':''}${i===S.sel?' tc-sel':''}${n.ref?' tc-ref':''}" data-i="${i}" style="left:${n.s*RU+1}px;top:${14+(hi-n.k)*RH+2}px;width:${w}px;height:${RH-4}px">${w>=26?spelt(n.k):''}</div>`});
   const left=box.scrollLeft;box.innerHTML=`<div class="rkeys" style="height:${H}px">${keys}</div><div class="rgrid" style="width:${end*RU+12}px;height:${H}px">${g}</div>`;box.scrollLeft=left}
 const rollEl=i=>$('#roll .rn[data-i="'+i+'"]');
@@ -1669,15 +1723,18 @@ function voice(ctx,k,t,dur,vel,dest){const f=440*Math.pow(2,(k-69)/12);const g=c
   a.start(t);b.start(t);a.stop(end+0.3);b.stop(end+0.3);return [a,b]}
 function beep(k,d){const ctx=ac();voice(ctx,k,ctx.currentTime+0.01,d||0.3,90,ctx.destination)}
 function stopPlay(){const p=S.playing;if(!p)return;S.playing=null;try{p.nodes.forEach(n=>n.stop())}catch(e){}try{p.out.disconnect()}catch(e){}
-  cancelAnimationFrame(p.raf);$$('#paper .tc-play,#roll .tc-play').forEach(e=>e.classList.remove('tc-play'));$('#play').textContent='▶ Play';$('#playRec').textContent='▶ My humming'}
+  cancelAnimationFrame(p.raf);$$('#paper .tc-play,#roll .tc-play,#chordSheet .tc-play').forEach(e=>e.classList.remove('tc-play'));$('#play').textContent='▶ Play';$('#playRec').textContent='▶ My humming'}
 function playTune(range){range=Array.isArray(range)?range:null;if(S.playing){const was=S.playing.kind;stopPlay();if(was==='tune'&&!range)return}
   const ctx=ac(),s=S.cur.song,sx=60/s.bpm/4;const out=ctx.createGain();out.connect(ctx.destination);const all=s.ev;const sub=range?all.slice(range[0],range[1]):all;const t0=ctx.currentTime+0.12,z=sub.length?sub[0].s:0;const nodes=[];
   // a soft click on each beat for the first bar
-  for(const n of sub)nodes.push(...voice(ctx,n.k,t0+(n.s-z)*sx,(n.e-n.s)*sx,n.vel,out));
+  const CH=chordsNow(),only=SET.chords==='only';
+  if(!only||!CH)for(const n of sub)nodes.push(...voice(ctx,n.k,t0+(n.s-z)*sx,(n.e-n.s)*sx,n.vel,out));
+  if(CH){const zEnd=sub.length?sub[sub.length-1].e:0;for(const c of CH.bars){const a=c.bar*CH.span,e=a+CH.span;if(e<=z||a>=zEnd)continue;const st=Math.max(a,z);nodes.push(...strum(ctx,c,t0+(st-z)*sx,(Math.min(e,zEnd)-st)*sx,out,only?64:38))}}
   const endT=t0+((sub.length?sub[sub.length-1].e:0)-z)*sx,lo=range?range[0]:0,hi=range?range[1]:all.length;
   const P={kind:'tune',nodes,out,raf:0};S.playing=P;$('#play').textContent='■ Stop';let last=-1;
   const tick=()=>{if(S.playing!==P)return;const t=ctx.currentTime;if(t>endT+0.2){stopPlay();return}
     const pos=(t-t0)/sx+z;let i=-1;for(let j=lo;j<hi;j++)if(pos>=s.ev[j].s&&pos<s.ev[j].e){i=j;break}
+    if(CH&&only){const cb=Math.floor(pos/CH.span);if(cb!==P.cb){P.cb=cb;$$('#chordSheet .tc-play').forEach(e=>e.classList.remove('tc-play'));const el=$('#chordSheet button[data-b="'+cb+'"]');if(el)el.classList.add('tc-play')}}
     if(i!==last){$$('#paper .tc-play,#roll .tc-play').forEach(e=>e.classList.remove('tc-play'));if(i>=0){for(const a of elsFor(i))(a.elemset||[]).forEach(e=>e.classList&&e.classList.add('tc-play'));const r=rollEl(i);if(r){r.classList.add('tc-play');if(SET.view==='roll'){const b=$('#roll'),br=b.getBoundingClientRect(),q=r.getBoundingClientRect();if(q.right>br.right-20||q.left<br.left+40)b.scrollLeft+=q.left-br.left-60}}}last=i}
     P.raf=requestAnimationFrame(tick)};tick()}
 function playRec(){if(S.playing){const was=S.playing.kind;stopPlay();if(was==='rec')return}
@@ -1874,6 +1931,8 @@ function init(){
   $('#undo').onclick=undo;$('#refNote').onclick=refToggle;
   {const r=$('#roll');r.addEventListener('pointerdown',rollDown);r.addEventListener('pointermove',rollMove);r.addEventListener('pointerup',rollUp);r.addEventListener('pointercancel',rollUp)}
   $('#roll').addEventListener('click',e=>{if(DRAG.skip&&Date.now()-DRAG.skip<400)return;const i=rollNear(e.clientX,e.clientY);if(i!==S.sel||i>=0)select(i)});
+  $$('#chordSeg button').forEach(b=>b.onclick=()=>{SET.chords=b.dataset.ch;saveSet();select(-1);render()});
+  $('#chordSheet').addEventListener('click',e=>{const b=e.target.closest('button[data-b]');if(b)chordTap(+b.dataset.b)});
   $$('#viewSeg button').forEach(b=>b.onclick=()=>{SET.view=b.dataset.as;saveSet();render()});
   $('#paper').addEventListener('click',e=>{if(!S.cur||!S.cur.song)return;const i=noteNear(e.clientX,e.clientY);if(i!==S.sel||i>=0)select(i)});
   $('#keySel').onchange=e=>setKey(e.target.value);
@@ -1918,7 +1977,7 @@ document.readyState==='loading'?document.addEventListener('DOMContentLoaded',ini
 // the Android back button: close what is open, go back a screen; false means leave the app
 window.TCBack=()=>{const d=document.querySelector('dialog[open]');if(d){d.close();return true}if(S.rec){cancelRec();return true}if(SING){singStop('');return true}if(S.view==='home')return false;stopPlay();fmStop();S.check=null;show('home');return true};
 // for tests
-window.TCAPP={S,filesOpen,TAP,tapUse,checkDone,analysePart,singPhrase,analyseRetake,SET,listenWords,onWords,analyse,openResult,render,select,edit,OPS,setMetre,setTempo,setFine,barShift,retime,changed,backupMake,restoreOpen,restoreGo,singNote,recTrim,tapOpen,tapStart,tapHit,noteTapUse,noteTapBack,undo,noteNear,rollNear,refToggle,EXPORTS};
+window.TCAPP={S,filesOpen,TAP,tapUse,checkDone,analysePart,singPhrase,analyseRetake,SET,listenWords,onWords,analyse,openResult,render,select,edit,OPS,setMetre,setTempo,setFine,barShift,retime,changed,backupMake,restoreOpen,restoreGo,singNote,recTrim,tapOpen,tapStart,tapHit,noteTapUse,noteTapBack,undo,noteNear,rollNear,refToggle,chordTap,chordsNow,EXPORTS};
 })();
 </script>
 </body>
