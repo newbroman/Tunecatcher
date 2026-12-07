@@ -207,6 +207,8 @@ dialog li{margin:.4em 0}
 .chordsheet button.same{color:#b5ad9c;font-weight:400}.chordsheet button.own{border-color:#1f9d55;box-shadow:inset 0 0 0 1px #1f9d55}.chordsheet button.tc-play{background:#2a7de1;color:#fff}
 .roll .rchord{position:absolute;top:0;font-size:11px;font-weight:700;color:#2b3a55;padding-left:16px}
 @media print{.chordsheet{display:none!important}}
+.rights{font-size:.8rem;margin:.3rem 0 .6rem;text-align:center}
+.roll .rhead{position:absolute;top:0;bottom:0;width:2px;background:#d1495b;z-index:4;pointer-events:none;display:none}
 </style>
 </head>
 <body>
@@ -228,6 +230,7 @@ dialog li{margin:.4em 0}
   </div>
   <p id="noMic" class="warn" hidden>This browser can’t use the microphone here. You can still open a recording.</p>
   <label class="filebtn">Open a recording<input id="file" type="file" accept="audio/*,video/*" hidden></label>
+  <p class="tip rights">Only open recordings you made or have the right to use.</p>
   <div id="listWrap" hidden><h2>Your songs</h2><ul id="list"></ul></div>
   <p><button id="filesBtn" class="linkbtn">Manage songs and recordings</button></p>
   <p><button id="checkBtn" class="linkbtn">Check how well it hears you</button></p>
@@ -345,6 +348,7 @@ dialog li{margin:.4em 0}
   </div>
   <div class="row">
     <details id="exportMenu" class="export"><summary>Save or share…</summary>
+      <p class="tip rights">Share a tune only if it is yours, or you have the right to share it.</p>
       <button data-export="midi">MIDI file<small>for any music app</small></button>
       <button data-export="xml">MusicXML<small>for MuseScore, Sibelius, Dorico</small></button>
       <button data-export="abc">ABC text</button>
@@ -1246,7 +1250,7 @@ const saveSet=()=>store.set('tc.settings',SET);
 let AC=null;const ac=()=>{if(!AC){const C=window.AudioContext||window.webkitAudioContext;AC=new C()}if(AC.state==='suspended')AC.resume();return AC};
 
 /* ---------- recordings kept on the device (IndexedDB), so they can be played, tapped to and shared later ---------- */
-const BUILD='0.13 · 2026-12-06 21:06 dafcfff';
+const BUILD='0.14 · 2026-12-07 07:13 d977902';
 let DB=null;// version 2 (28 Nov 2026) adds an index by date; recordings kept by version 1 stay as they are
 const idb=()=>DB||(DB=new Promise((res,rej)=>{const q=indexedDB.open('tunecatcher',2);
   q.onupgradeneeded=()=>{const db=q.result,st=db.objectStoreNames.contains('rec')?q.transaction.objectStore('rec'):db.createObjectStore('rec',{keyPath:'id',autoIncrement:true});
@@ -1595,7 +1599,7 @@ function renderRoll(){const on=SET.view==='roll',box=$('#roll');box.hidden=!on;$
   for(let p=0;p<=end;p+=M.beat){const bar=p%M.len===0;g+=`<div class="rline${bar?' bar':''}" style="left:${p*RU}px"></div>`;if(bar&&p<end)g+=`<div class="rbarno" style="left:${p*RU}px">${p/M.len+1}</div>`}
   {const CH=chordsNow();if(CH)CH.bars.forEach((c,i)=>{if(i===0||c.name!==CH.bars[i-1].name)g+=`<div class="rchord" style="left:${c.bar*CH.span*RU}px">${c.name}</div>`})}
   ev.forEach((n,i)=>{const w=Math.max(8,(n.e-n.s)*RU-2);g+=`<div class="rn${n.un?' tc-unsure':''}${i===S.sel?' tc-sel':''}${n.ref?' tc-ref':''}" data-i="${i}" style="left:${n.s*RU+1}px;top:${14+(hi-n.k)*RH+2}px;width:${w}px;height:${RH-4}px">${w>=26?spelt(n.k):''}</div>`});
-  const left=box.scrollLeft;box.innerHTML=`<div class="rkeys" style="height:${H}px">${keys}</div><div class="rgrid" style="width:${end*RU+12}px;height:${H}px">${g}</div>`;box.scrollLeft=left}
+  const left=box.scrollLeft;box.innerHTML=`<div class="rkeys" style="height:${H}px">${keys}</div><div class="rgrid" style="width:${end*RU+12}px;height:${H}px">${g}<div class="rhead"></div></div>`;box.scrollLeft=left}
 const rollEl=i=>$('#roll .rn[data-i="'+i+'"]');
 // a touch on the grid: the bar under it, or the nearest bar within reach of a thumb
 function rollNear(x,y){let best=-1,bd=REACH+1;$$('#roll .rn').forEach(e=>{const r=e.getBoundingClientRect(),dx=x<r.left?r.left-x:x>r.right?x-r.right:0,dy=y<r.top?r.top-y:y>r.bottom?y-r.bottom:0,d=Math.hypot(dx,dy);if(d<bd){bd=d;best=+e.dataset.i}});return best}
@@ -1723,7 +1727,7 @@ function voice(ctx,k,t,dur,vel,dest){const f=440*Math.pow(2,(k-69)/12);const g=c
   a.start(t);b.start(t);a.stop(end+0.3);b.stop(end+0.3);return [a,b]}
 function beep(k,d){const ctx=ac();voice(ctx,k,ctx.currentTime+0.01,d||0.3,90,ctx.destination)}
 function stopPlay(){const p=S.playing;if(!p)return;S.playing=null;try{p.nodes.forEach(n=>n.stop())}catch(e){}try{p.out.disconnect()}catch(e){}
-  cancelAnimationFrame(p.raf);$$('#paper .tc-play,#roll .tc-play,#chordSheet .tc-play').forEach(e=>e.classList.remove('tc-play'));$('#play').textContent='▶ Play';$('#playRec').textContent='▶ My humming'}
+  cancelAnimationFrame(p.raf);$$('#paper .tc-play,#roll .tc-play,#chordSheet .tc-play').forEach(e=>e.classList.remove('tc-play'));{const hd=$('#roll .rhead');if(hd)hd.style.display='none'}$('#play').textContent='▶ Play';$('#playRec').textContent='▶ My humming'}
 function playTune(range){range=Array.isArray(range)?range:null;if(S.playing){const was=S.playing.kind;stopPlay();if(was==='tune'&&!range)return}
   const ctx=ac(),s=S.cur.song,sx=60/s.bpm/4;const out=ctx.createGain();out.connect(ctx.destination);const all=s.ev;const sub=range?all.slice(range[0],range[1]):all;const t0=ctx.currentTime+0.12,z=sub.length?sub[0].s:0;const nodes=[];
   // a soft click on each beat for the first bar
@@ -1735,7 +1739,8 @@ function playTune(range){range=Array.isArray(range)?range:null;if(S.playing){con
   const tick=()=>{if(S.playing!==P)return;const t=ctx.currentTime;if(t>endT+0.2){stopPlay();return}
     const pos=(t-t0)/sx+z;let i=-1;for(let j=lo;j<hi;j++)if(pos>=s.ev[j].s&&pos<s.ev[j].e){i=j;break}
     if(CH&&only){const cb=Math.floor(pos/CH.span);if(cb!==P.cb){P.cb=cb;$$('#chordSheet .tc-play').forEach(e=>e.classList.remove('tc-play'));const el=$('#chordSheet button[data-b="'+cb+'"]');if(el)el.classList.add('tc-play')}}
-    if(i!==last){$$('#paper .tc-play,#roll .tc-play').forEach(e=>e.classList.remove('tc-play'));if(i>=0){for(const a of elsFor(i))(a.elemset||[]).forEach(e=>e.classList&&e.classList.add('tc-play'));const r=rollEl(i);if(r){r.classList.add('tc-play');if(SET.view==='roll'){const b=$('#roll'),br=b.getBoundingClientRect(),q=r.getBoundingClientRect();if(q.right>br.right-20||q.left<br.left+40)b.scrollLeft+=q.left-br.left-60}}}last=i}
+    if(i!==last){$$('#paper .tc-play,#roll .tc-play').forEach(e=>e.classList.remove('tc-play'));if(i>=0){for(const a of elsFor(i))(a.elemset||[]).forEach(e=>e.classList&&e.classList.add('tc-play'));const r=rollEl(i);if(r)r.classList.add('tc-play')}last=i}
+    if(SET.view==='roll'&&SET.chords!=='only'){const b=$('#roll'),hd=$('#roll .rhead');if(hd){hd.style.display='block';hd.style.left=pos*RU+'px';b.scrollLeft=Math.max(0,pos*RU-(b.clientWidth-38)*0.35)}}   // the grid rolls under a line that stays a third of the way across
     P.raf=requestAnimationFrame(tick)};tick()}
 function playRec(){if(S.playing){const was=S.playing.kind;stopPlay();if(was==='rec')return}
   if(!S.audio)return;const ctx=ac(),{x,sr}=S.audio;const b=ctx.createBuffer(1,x.length,sr);b.copyToChannel(x,0);const src=ctx.createBufferSource();src.buffer=b;
