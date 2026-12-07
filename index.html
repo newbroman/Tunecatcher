@@ -209,6 +209,14 @@ dialog li{margin:.4em 0}
 @media print{.chordsheet{display:none!important}}
 .rights{font-size:.8rem;margin:.3rem 0 .6rem;text-align:center}
 .roll .rhead{position:absolute;top:0;bottom:0;width:2px;background:#d1495b;z-index:4;pointer-events:none;display:none}
+/* the piano keyboard down the side of the bars view */
+.roll .rkeys{width:46px;background:#cfc7b6;border-right:2px solid #6f685b}
+.roll .rkeys div{position:relative;padding:0;border-top:0;text-align:left;cursor:pointer}
+.roll .rkeys .wk{background:#fdfcf8;border-bottom:1px solid #bdb5a3;color:#555}
+.roll .rkeys .bk{background:#fdfcf8;border-bottom:1px solid #bdb5a3}
+.roll .rkeys .bk::before{content:"";position:absolute;left:0;top:2px;bottom:2px;width:64%;background:#1d1d1f;border-radius:0 4px 4px 0}
+.roll .rkeys span{position:absolute;right:3px;font-size:10px}.roll .rkeys .bk span{right:auto;left:3px;color:#fff;font-size:9px}
+.roll .rkeys .tc-play{background:#2a7de1;color:#fff}.roll .rkeys .bk.tc-play::before{background:#2a7de1}
 </style>
 </head>
 <body>
@@ -1250,7 +1258,7 @@ const saveSet=()=>store.set('tc.settings',SET);
 let AC=null;const ac=()=>{if(!AC){const C=window.AudioContext||window.webkitAudioContext;AC=new C()}if(AC.state==='suspended')AC.resume();return AC};
 
 /* ---------- recordings kept on the device (IndexedDB), so they can be played, tapped to and shared later ---------- */
-const BUILD='0.14 · 2026-12-07 07:13 d977902';
+const BUILD='0.15 · 2026-12-07 07:28 1ed0a81';
 let DB=null;// version 2 (28 Nov 2026) adds an index by date; recordings kept by version 1 stay as they are
 const idb=()=>DB||(DB=new Promise((res,rej)=>{const q=indexedDB.open('tunecatcher',2);
   q.onupgradeneeded=()=>{const db=q.result,st=db.objectStoreNames.contains('rec')?q.transaction.objectStore('rec'):db.createObjectStore('rec',{keyPath:'id',autoIncrement:true});
@@ -1595,7 +1603,7 @@ function renderRoll(){const on=SET.view==='roll',box=$('#roll');box.hidden=!on;$
   const s=S.cur.song,ev=s.ev;if(!ev.length){box.innerHTML='';return}
   const M=TC.METRES[s.metre],hi=Math.max(...ev.map(n=>n.k))+1,lo=Math.min(...ev.map(n=>n.k))-1,rows=hi-lo+1,end=Math.ceil(ev[ev.length-1].e/M.len)*M.len,H=rows*RH+14;
   let keys='<div style="height:14px"></div>',g='';
-  for(let k=hi;k>=lo;k--){const y=14+(hi-k)*RH,black=[1,3,6,8,10].includes(((k%12)+12)%12);keys+=`<div style="height:${RH}px;line-height:${RH}px">${spelt(k)}</div>`;g+=`<div class="rrow${black?' dark':''}" style="top:${y}px;height:${RH}px"></div>`}
+  for(let k=hi;k>=lo;k--){const y=14+(hi-k)*RH,black=[1,3,6,8,10].includes(((k%12)+12)%12);keys+=`<div class="${black?'bk':'wk'}" data-k="${k}" style="height:${RH}px;line-height:${RH}px"><span>${spelt(k)}</span></div>`;g+=`<div class="rrow${black?' dark':''}" style="top:${y}px;height:${RH}px"></div>`}
   for(let p=0;p<=end;p+=M.beat){const bar=p%M.len===0;g+=`<div class="rline${bar?' bar':''}" style="left:${p*RU}px"></div>`;if(bar&&p<end)g+=`<div class="rbarno" style="left:${p*RU}px">${p/M.len+1}</div>`}
   {const CH=chordsNow();if(CH)CH.bars.forEach((c,i)=>{if(i===0||c.name!==CH.bars[i-1].name)g+=`<div class="rchord" style="left:${c.bar*CH.span*RU}px">${c.name}</div>`})}
   ev.forEach((n,i)=>{const w=Math.max(8,(n.e-n.s)*RU-2);g+=`<div class="rn${n.un?' tc-unsure':''}${i===S.sel?' tc-sel':''}${n.ref?' tc-ref':''}" data-i="${i}" style="left:${n.s*RU+1}px;top:${14+(hi-n.k)*RH+2}px;width:${w}px;height:${RH-4}px">${w>=26?spelt(n.k):''}</div>`});
@@ -1739,7 +1747,7 @@ function playTune(range){range=Array.isArray(range)?range:null;if(S.playing){con
   const tick=()=>{if(S.playing!==P)return;const t=ctx.currentTime;if(t>endT+0.2){stopPlay();return}
     const pos=(t-t0)/sx+z;let i=-1;for(let j=lo;j<hi;j++)if(pos>=s.ev[j].s&&pos<s.ev[j].e){i=j;break}
     if(CH&&only){const cb=Math.floor(pos/CH.span);if(cb!==P.cb){P.cb=cb;$$('#chordSheet .tc-play').forEach(e=>e.classList.remove('tc-play'));const el=$('#chordSheet button[data-b="'+cb+'"]');if(el)el.classList.add('tc-play')}}
-    if(i!==last){$$('#paper .tc-play,#roll .tc-play').forEach(e=>e.classList.remove('tc-play'));if(i>=0){for(const a of elsFor(i))(a.elemset||[]).forEach(e=>e.classList&&e.classList.add('tc-play'));const r=rollEl(i);if(r)r.classList.add('tc-play')}last=i}
+    if(i!==last){$$('#paper .tc-play,#roll .tc-play').forEach(e=>e.classList.remove('tc-play'));if(i>=0){for(const a of elsFor(i))(a.elemset||[]).forEach(e=>e.classList&&e.classList.add('tc-play'));const r=rollEl(i);if(r)r.classList.add('tc-play')}$$('#roll .rkeys .tc-play').forEach(e=>e.classList.remove('tc-play'));if(i>=0){const ky=$('#roll .rkeys [data-k="'+s.ev[i].k+'"]');if(ky)ky.classList.add('tc-play')}last=i}
     if(SET.view==='roll'&&SET.chords!=='only'){const b=$('#roll'),hd=$('#roll .rhead');if(hd){hd.style.display='block';hd.style.left=pos*RU+'px';b.scrollLeft=Math.max(0,pos*RU-(b.clientWidth-38)*0.35)}}   // the grid rolls under a line that stays a third of the way across
     P.raf=requestAnimationFrame(tick)};tick()}
 function playRec(){if(S.playing){const was=S.playing.kind;stopPlay();if(was==='rec')return}
@@ -1935,7 +1943,7 @@ function init(){
   $('#done').onclick=()=>select(-1);
   $('#undo').onclick=undo;$('#refNote').onclick=refToggle;
   {const r=$('#roll');r.addEventListener('pointerdown',rollDown);r.addEventListener('pointermove',rollMove);r.addEventListener('pointerup',rollUp);r.addEventListener('pointercancel',rollUp)}
-  $('#roll').addEventListener('click',e=>{if(DRAG.skip&&Date.now()-DRAG.skip<400)return;const i=rollNear(e.clientX,e.clientY);if(i!==S.sel||i>=0)select(i)});
+  $('#roll').addEventListener('click',e=>{const ky=e.target.closest&&e.target.closest('.rkeys [data-k]');if(ky){beep(+ky.dataset.k,.4);ky.classList.add('tc-play');setTimeout(()=>ky.classList.remove('tc-play'),250);return}if(DRAG.skip&&Date.now()-DRAG.skip<400)return;const i=rollNear(e.clientX,e.clientY);if(i!==S.sel||i>=0)select(i)});
   $$('#chordSeg button').forEach(b=>b.onclick=()=>{SET.chords=b.dataset.ch;saveSet();select(-1);render()});
   $('#chordSheet').addEventListener('click',e=>{const b=e.target.closest('button[data-b]');if(b)chordTap(+b.dataset.b)});
   $$('#viewSeg button').forEach(b=>b.onclick=()=>{SET.view=b.dataset.as;saveSet();render()});
