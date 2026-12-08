@@ -217,6 +217,8 @@ dialog li{margin:.4em 0}
 .roll .rkeys .bk::before{content:"";position:absolute;left:0;top:2px;bottom:2px;width:64%;background:#1d1d1f;border-radius:0 4px 4px 0}
 .roll .rkeys span{position:absolute;right:3px;font-size:10px}.roll .rkeys .bk span{right:auto;left:3px;color:#fff;font-size:9px}
 .roll .rkeys .tc-play{background:#2a7de1;color:#fff}.roll .rkeys .bk.tc-play::before{background:#2a7de1}
+#limitDlg .col{display:flex;flex-direction:column;gap:8px;margin:10px 0}#limitDlg .col button{min-height:48px}
+#unsavedBar{margin:0 0 8px}
 </style>
 </head>
 <body>
@@ -280,6 +282,7 @@ dialog li{margin:.4em 0}
   <p id="fmUsage" class="tip"></p>
   <div id="fmList"></div>
   <div class="wordsbox">
+    <div class="wordshead" id="shopRow" hidden><b id="shopState"></b><button id="shopBuy" class="secondary"></button></div>
     <div class="wordshead"><b>Backup</b><span id="fmLast"></span></div>
     <p class="hint left">One file with every song, your settings and every recording. Keep it somewhere off this phone (Drive, email, a computer). It opens as an ordinary ZIP: the recordings inside are WAV files.</p>
     <div class="row left"><button id="fmBackup" class="primary">Back up everything</button><label class="filebtn btn">Restore from a backup<input id="fmRestore" type="file" accept=".zip,application/zip" hidden></label></div>
@@ -299,6 +302,7 @@ dialog li{margin:.4em 0}
 </section>
 
 <section data-view="result" class="result" hidden>
+  <p id="unsavedBar" class="warn" hidden>This tune is not being kept: the free version keeps 10 songs. <button id="unsavedBuy" class="linkbtn">Unlock to keep it</button></p>
   <input id="title" class="title" aria-label="Title" placeholder="Title">
   <p id="meta" class="meta"></p>
   <div class="tempo viewrow"><span>Show as</span><div class="seg" id="viewSeg"><button data-as="stave">music</button><button data-as="roll">bars</button></div></div>
@@ -390,6 +394,7 @@ dialog li{margin:.4em 0}
     <li>Keep a backup: <i>Manage songs and recordings</i> → <i>Back up everything</i> makes one file with all your songs and recordings, and <i>Restore from a backup</i> reads it back.</li>
   </ol>
   <p>Your humming never leaves the phone. Songs and their recordings are kept on this device only, until you delete the song.</p>
+  <p class="tip">Your recordings and songs stay on this phone. <a href="https://newbroman.github.io/Tunecatcher/privacy.html" target="_blank" rel="noopener">Privacy policy</a></p>
   <p id="buildNo" class="tip"></p>
   <button id="helpClose" class="primary">Got it</button>
 </dialog>
@@ -401,6 +406,17 @@ dialog li{margin:.4em 0}
   <button id="tapPad" class="tappad" disabled>TAP</button>
   <p id="tapCount" class="tip">&nbsp;</p>
   <div class="row"><button id="tapCancel" class="ghost">Cancel</button><button id="tapStart" class="secondary">▶ Start</button><button id="tapDone" class="primary" disabled>Use these beats</button></div>
+</dialog>
+<dialog id="limitDlg">
+  <h2>You have reached 10 songs</h2>
+  <p id="lmText"></p>
+  <div class="col">
+    <button id="lmBuy" class="primary"></button>
+    <button id="lmRoom" class="secondary">Make room: choose a song to delete</button>
+    <button id="lmGo" class="secondary">Carry on without keeping this one</button>
+    <button id="lmCancel" class="ghost">Cancel</button>
+  </div>
+  <p class="tip">The unlock is a single payment through Google Play. It lifts the limit for good, on every phone signed in to the same Google account.</p>
 </dialog>
 <dialog id="restoreDlg">
   <h2>Restore from a backup</h2>
@@ -1258,14 +1274,14 @@ const saveSet=()=>store.set('tc.settings',SET);
 let AC=null;const ac=()=>{if(!AC){const C=window.AudioContext||window.webkitAudioContext;AC=new C()}if(AC.state==='suspended')AC.resume();return AC};
 
 /* ---------- recordings kept on the device (IndexedDB), so they can be played, tapped to and shared later ---------- */
-const BUILD='0.15 · 2026-12-07 07:28 1ed0a81';
+const BUILD='0.17 · 2026-12-08 16:10 0a392e4';
 let DB=null;// version 2 (28 Nov 2026) adds an index by date; recordings kept by version 1 stay as they are
 const idb=()=>DB||(DB=new Promise((res,rej)=>{const q=indexedDB.open('tunecatcher',2);
   q.onupgradeneeded=()=>{const db=q.result,st=db.objectStoreNames.contains('rec')?q.transaction.objectStore('rec'):db.createObjectStore('rec',{keyPath:'id',autoIncrement:true});
     if(!st.indexNames.contains('song'))st.createIndex('song','songId');if(!st.indexNames.contains('date'))st.createIndex('date','date')};
   q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)}));
 const tx=async(mode,fn)=>{const db=await idb();return new Promise((res,rej)=>{const t=db.transaction('rec',mode),st=t.objectStore('rec');let out;const r=fn(st);if(r)r.onsuccess=()=>{out=r.result};t.oncomplete=()=>res(out);t.onerror=()=>rej(t.error)})};
-async function recPut(songId,kind,x,sr){try{const pcm=new Int16Array(x.length);for(let i=0;i<x.length;i++)pcm[i]=Math.max(-32767,Math.min(32767,Math.round(x[i]*32767)));
+async function recPut(songId,kind,x,sr){if(S.cur&&S.cur.unsaved&&S.cur.id===songId)return;try{const pcm=new Int16Array(x.length);for(let i=0;i<x.length;i++)pcm[i]=Math.max(-32767,Math.min(32767,Math.round(x[i]*32767)));
     await tx('readwrite',st=>st.add({songId,kind,sr,pcm,date:Date.now()}));
     const gone=await recTrim();if(gone)toast(gone===1?'The oldest recording was removed to make room: the newest '+RECMAX+' are kept. The songs themselves are not affected.':gone+' old recordings were removed: the newest '+RECMAX+' are kept.',5000)}
   catch(e){toast('The recording could not be kept on this device (storage full?)')}}
@@ -1288,7 +1304,29 @@ async function loadAudio(){const c=S.cur;if(!c||S.audio)return;const r=(await re
 const S={view:'home',cur:null,sel:-1,undo:[],rec:null,audio:null,visual:null,map:[],playing:null};
 // a catch: {id,title,date,song,notes,edited}
 const catches=()=>store.get('tc.catches',[]);
-function saveCur(){if(!S.cur)return;const all=catches().filter(c=>c.id!==S.cur.id);all.unshift(S.cur);
+// ---------- the limit on saved songs, and the unlock ----------
+// The free app keeps LIMIT songs; a one-off purchase through Google Play lifts the limit. The Android side (Unlock.kt)
+// holds the purchase and is asked through window.TCNative; it calls window.TCUnlock() when Play's answer changes. Where
+// there is no shop (the web page) nothing is limited. On starting a song beyond the limit the user is warned and may
+// unlock, make room by deleting a song of their own choosing, or carry on without keeping the new one (c.unsaved).
+// Songs already there are never removed or hidden, whatever their number (a restore can bring in more than LIMIT).
+const LIMIT=10;
+const hasShop=()=>!!(window.TCNative&&TCNative.unlockOwned);
+const unlocked=()=>!hasShop()||!!TCNative.unlockOwned();
+const atLimit=()=>!unlocked()&&catches().length>=LIMIT;
+const priceText=()=>{const p=hasShop()&&TCNative.unlockPrice?TCNative.unlockPrice():'';return 'Unlock: keep every song'+(p?' ('+p+')':'')};
+function newSong(go){S.noSave=false;if(!atLimit()){go();return}S.gate=go;
+  $('#lmText').textContent=`The free version keeps ${LIMIT} songs, and you have ${catches().length}. They all stay. To keep a new one, unlock or make room.`;$('#lmBuy').textContent=priceText();$('#limitDlg').showModal()}
+function buyUnlock(){if(!hasShop())return;if(!TCNative.unlockBuy()){const n=TCNative.unlockNote&&TCNative.unlockNote();toast(n||'Google Play could not be reached. Check the connection and try again.',5000)}}
+function shopShow(){const row=$('#shopRow');row.hidden=!hasShop();if(hasShop()){const own=unlocked(),n=catches().length;$('#shopState').textContent=own?'Unlocked: no limit on songs':`Free version: ${Math.min(n,LIMIT)} of ${LIMIT} songs`+(n>LIMIT?` (${n} kept)`:'');$('#shopBuy').hidden=own;$('#shopBuy').textContent=priceText()}
+  $('#unsavedBar').hidden=!(S.cur&&S.cur.unsaved)}
+// Play's answer has changed: a purchase went through (keep the tune that was waiting), or it did not (say why)
+window.TCUnlock=()=>{const own=unlocked(),note=hasShop()&&TCNative.unlockNote?TCNative.unlockNote():'';
+  if(own){if($('#limitDlg').open){$('#limitDlg').close();toast('Unlocked. Thank you: every song is kept from now on.',5000);const go=S.gate;S.gate=null;if(go)go()}
+    if(S.cur&&S.cur.unsaved){delete S.cur.unsaved;saveCur();if(S.audio)recPut(S.cur.id,'song',S.audio.x,S.audio.sr);toast('Unlocked. This tune is now kept.',5000)}}
+  else if(note)toast(note,6000);
+  shopShow()};
+function saveCur(){if(!S.cur||S.cur.unsaved)return;const all=catches().filter(c=>c.id!==S.cur.id);all.unshift(S.cur);
   if(!store.set('tc.catches',all))toast('Could not save: the space for songs on this device is full. Delete some under “Manage songs and recordings”.',6000)}
 
 function show(v){S.view=v;$$('[data-view]').forEach(e=>e.hidden=e.dataset.view!==v);window.scrollTo(0,0);if(v==='home')renderList()}
@@ -1312,7 +1350,7 @@ const when=d=>new Date(d).toLocaleString(undefined,{day:'numeric',month:'short',
 let fmPlaying=null;function fmStop(){if(fmPlaying){try{fmPlaying.src.stop()}catch(e){}fmPlaying.btn.textContent='▶';fmPlaying=null}}
 async function fmPlay(id,btn){const same=fmPlaying&&fmPlaying.id===id;fmStop();if(same)return;const r=await recGet(id);if(!r)return;const ctx=ac(),x=pcmToFloat(r.pcm),b=ctx.createBuffer(1,x.length,r.sr);b.copyToChannel(x,0);
   const src=ctx.createBufferSource();src.buffer=b;src.connect(ctx.destination);src.start();fmPlaying={id,src,btn};btn.textContent='■';src.onended=()=>{if(fmPlaying&&fmPlaying.id===id)fmStop()}}
-async function filesOpen(){stopPlay();fmStop();show('files');const box=$('#fmList');box.innerHTML='<p class="tip">Looking…</p>';
+async function filesOpen(){stopPlay();fmStop();show('files');shopShow();const box=$('#fmList');box.innerHTML='<p class="tip">Looking…</p>';
   let metas=[];try{metas=await recMeta()}catch(e){}const songs=catches(),by={};for(const m of metas)(by[m.songId]=by[m.songId]||[]).push(m);
   const bytes=metas.reduce((a,m)=>a+m.len*2,0);let est='';try{const e=await navigator.storage.estimate();if(e&&e.quota)est=' The device allows this app about '+(e.quota/1e9).toFixed(1)+' GB.'}catch(e){}
   $('#fmUsage').textContent=`${songs.length} song${songs.length===1?'':'s'}, ${metas.length} recording${metas.length===1?'':'s'} (${(bytes/1e6).toFixed(1)} MB). The newest ${RECMAX} recordings are kept.`+est;fmLast();
@@ -1498,7 +1536,7 @@ async function analyse(x,sr,title,opt){opt=opt||{};
   r.song.ev.forEach(n=>{n.t=+n.t.toFixed(3)});
   if(SET.phr!==2){for(const n of r.song.ev)delete n.pb;TC.ensurePhrases(r.song.ev,r.song.metre,SET.phr)}
   const heard=JSON.parse(JSON.stringify(r.song));   // the app's own version, kept untouched beside the user's corrections
-  S.cur={id:Date.now().toString(36),title,date:Date.now(),song:r.song,heard,notes,edited:false,grid:opt.grid||null,rhythmOk:!!opt.grid};S.undo=[];S.sel=-1;
+  S.cur={id:Date.now().toString(36),title,date:Date.now(),song:r.song,heard,notes,edited:false,grid:opt.grid||null,rhythmOk:!!opt.grid};if(S.noSave){S.cur.unsaved=true;S.noSave=false}S.undo=[];S.sel=-1;
   saveCur();recPut(S.cur.id,'song',x,sr);openResult();
   if(SET.words)listenWords();
 }
@@ -1544,7 +1582,7 @@ async function listenWords(own){own=own instanceof Float32Array?own:null;if(!S.c
 function relyric(){const c=S.cur;if(c.words)TC.setLyrics(c.song.ev,c.words);else if(c.wordsTyped)TC.setLyricsInOrder(c.song.ev,c.wordsTyped)}
 
 /* ---------- the result ---------- */
-function openResult(){const c0=S.cur;if(c0&&c0.phv!==2){if(!c0.song.ev.some(n=>n.takes)&&!c0.parts){for(const n of c0.song.ev)delete n.pb;TC.ensurePhrases(c0.song.ev,c0.song.metre,SET.phr)}c0.phv=2;saveCur()}
+function openResult(){shopShow();const c0=S.cur;if(c0&&c0.phv!==2){if(!c0.song.ev.some(n=>n.takes)&&!c0.parts){for(const n of c0.song.ev)delete n.pb;TC.ensurePhrases(c0.song.ev,c0.song.metre,SET.phr)}c0.phv=2;saveCur()}
   show('result');$('#title').value=S.cur.title;$('#playRec').hidden=!S.audio;$('#wavBtn').hidden=!S.audio;
   $('#wordsListen').hidden=!S.y;$('#tapRow').hidden=!S.audio;$('#noteTapRow').hidden=!S.audio;$('#wordsStatus').textContent='';$('#wordsText').value=TC.lyricsText(S.cur.song.ev)||S.cur.wordsTyped||'';syncControls();render()}
 // how many notes differ between what the app first wrote and the song now: changed, added or removed. Moving the whole
@@ -1924,10 +1962,10 @@ function singStop(msg){const g=SING;if(!g)return;SING=null;cancelAnimationFrame(
 function init(){
   // keys for the key menu
   const ks=$('#keySel');for(const mode of ['major','minor'])for(let f=-6;f<=6;f++){const K=TC.keyFromFifths(f,mode);const o=document.createElement('option');o.value=`${f}|${mode}`;o.textContent=K.name;ks.appendChild(o)}
-  $('#catch').onclick=startRec;$('#stop').onclick=()=>{const r=S.rec;if(r&&!r.armed)r.arm();else stopRec()};$('#cancel').onclick=cancelRec;
-  $('#file').onchange=e=>{openFile(e.target.files[0]);e.target.value=''};
+  $('#catch').onclick=()=>newSong(startRec);$('#stop').onclick=()=>{const r=S.rec;if(r&&!r.armed)r.arm();else stopRec()};$('#cancel').onclick=cancelRec;
+  $('#file').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)newSong(()=>openFile(f))};
   $('#home').onclick=()=>{stopPlay();singStop('');if(S.rec)cancelRec();S.check=null;show('home')};
-  $('#again').onclick=()=>{stopPlay();startRec()};
+  $('#again').onclick=()=>{stopPlay();newSong(startRec)};
   $('#addPart').onclick=()=>{stopPlay();S.addPart=true;startRec()};
   const ct=$('#ckTune');for(const t of TC.TUNES){const o=document.createElement('option');o.value=t.id;o.textContent=t.name;ct.appendChild(o)}ct.onchange=ckTune;
   $('#filesBtn').onclick=filesOpen;$('#fmBack').onclick=()=>{fmStop();show('home')};$('#fmBackup').onclick=backupMake;
@@ -1941,6 +1979,9 @@ function init(){
   $('#play').onclick=()=>playTune();$('#playRec').onclick=playRec;
   $$('[data-op]').forEach(b=>b.onclick=()=>{if(S.sel<0)return;edit(s=>{const n=s.ev[S.sel];if(n)delete n.un;OPS[b.dataset.op](s)})});
   $('#done').onclick=()=>select(-1);
+  $('#lmBuy').onclick=buyUnlock;$('#shopBuy').onclick=buyUnlock;$('#unsavedBuy').onclick=buyUnlock;$('#lmCancel').onclick=()=>{S.gate=null;$('#limitDlg').close()};
+  $('#lmRoom').onclick=()=>{S.gate=null;$('#limitDlg').close();filesOpen()};
+  $('#lmGo').onclick=()=>{$('#limitDlg').close();const go=S.gate;S.gate=null;S.noSave=true;if(go)go()};
   $('#undo').onclick=undo;$('#refNote').onclick=refToggle;
   {const r=$('#roll');r.addEventListener('pointerdown',rollDown);r.addEventListener('pointermove',rollMove);r.addEventListener('pointerup',rollUp);r.addEventListener('pointercancel',rollUp)}
   $('#roll').addEventListener('click',e=>{const ky=e.target.closest&&e.target.closest('.rkeys [data-k]');if(ky){beep(+ky.dataset.k,.4);ky.classList.add('tc-play');setTimeout(()=>ky.classList.remove('tc-play'),250);return}if(DRAG.skip&&Date.now()-DRAG.skip<400)return;const i=rollNear(e.clientX,e.clientY);if(i!==S.sel||i>=0)select(i)});
@@ -1963,7 +2004,7 @@ function init(){
   $('#half').onclick=()=>setTempo(S.cur.song.bpm*(six()?2/3:1/2));$('#double').onclick=()=>setTempo(S.cur.song.bpm*(six()?1.5:2));
   $('#trUp').onclick=()=>transposeAll(1);$('#trDown').onclick=()=>transposeAll(-1);
   $$('[data-export]').forEach(b=>b.onclick=()=>{$('#exportMenu').open=false;EXPORTS[b.dataset.export]()});
-  $('#failSave').onclick=()=>saveHum(S.failTitle||'humming');$('#failAgain').onclick=startRec;$('#failHome').onclick=()=>show('home');
+  $('#failSave').onclick=()=>saveHum(S.failTitle||'humming');$('#failAgain').onclick=()=>newSong(startRec);$('#failHome').onclick=()=>show('home');
   // home options
   const cs=$('#clickSel');cs.value=String(SET.click);const showT=()=>{$('#clickTempo').hidden=!SET.click;$('#cBpm').textContent=SET.bpm};showT();
   cs.onchange=()=>{SET.click=+cs.value;saveSet();showT()};
@@ -1990,7 +2031,7 @@ document.readyState==='loading'?document.addEventListener('DOMContentLoaded',ini
 // the Android back button: close what is open, go back a screen; false means leave the app
 window.TCBack=()=>{const d=document.querySelector('dialog[open]');if(d){d.close();return true}if(S.rec){cancelRec();return true}if(SING){singStop('');return true}if(S.view==='home')return false;stopPlay();fmStop();S.check=null;show('home');return true};
 // for tests
-window.TCAPP={S,filesOpen,TAP,tapUse,checkDone,analysePart,singPhrase,analyseRetake,SET,listenWords,onWords,analyse,openResult,render,select,edit,OPS,setMetre,setTempo,setFine,barShift,retime,changed,backupMake,restoreOpen,restoreGo,singNote,recTrim,tapOpen,tapStart,tapHit,noteTapUse,noteTapBack,undo,noteNear,rollNear,refToggle,chordTap,chordsNow,EXPORTS};
+window.TCAPP={S,filesOpen,TAP,tapUse,checkDone,analysePart,singPhrase,analyseRetake,SET,listenWords,onWords,analyse,openResult,render,select,edit,OPS,setMetre,setTempo,setFine,barShift,retime,changed,backupMake,restoreOpen,restoreGo,singNote,recTrim,tapOpen,tapStart,tapHit,noteTapUse,noteTapBack,undo,noteNear,rollNear,refToggle,chordTap,chordsNow,newSong,atLimit,unlocked,LIMIT,EXPORTS};
 })();
 </script>
 </body>
