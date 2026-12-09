@@ -1364,7 +1364,7 @@ const t=TCI.t;TCI.dom(document.body);   // other languages: see i18n.js
 let AC=null;const ac=()=>{if(S.playing&&S.playing.paused)stopPlay();if(!AC){const C=window.AudioContext||window.webkitAudioContext;AC=new C()}if(AC.state==='suspended')AC.resume();return AC};
 
 /* ---------- recordings kept on the device (IndexedDB), so they can be played, tapped to and shared later ---------- */
-const BUILD='0.24 · 2026-12-09 10:08 38fe8cd';
+const BUILD='0.24 · 2026-12-09 10:24 b598b43';
 let DB=null;// version 2 (28 Nov 2026) adds an index by date; recordings kept by version 1 stay as they are
 const idb=()=>DB||(DB=new Promise((res,rej)=>{const q=indexedDB.open('tunecatcher',2);
   q.onupgradeneeded=()=>{const db=q.result,st=db.objectStoreNames.contains('rec')?q.transaction.objectStore('rec'):db.createObjectStore('rec',{keyPath:'id',autoIncrement:true});
